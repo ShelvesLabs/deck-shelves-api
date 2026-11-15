@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "release/**"]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    uses: shelveslabs/.github/.github/workflows/node-package.yml@main
+    with:
+      node-versions: '["22", "26"]'
+      pack-checks: true
+      upload-tarball: true
+
+  # Required status check: `ci / validate`.
+  validate:
+    name: ci / validate
+    needs: node
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULT: ${{ needs.node.result }}
+        run: test "$RESULT" = "success"
+
+  # Required status check: `compliance / validate`.
+  compliance:
+    uses: shelveslabs/.github/.github/workflows/compliance.yml@main

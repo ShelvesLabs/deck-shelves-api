@@ -1,0 +1,69 @@
+{
+  "name": "@deck-shelves/api",
+  "version": "5.0.0",
+  "description": "Deck Shelves data integration API.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "format": "biome check --write",
+    "check": "biome check && tsc --noEmit && vitest run",
+    "check:pack": "publint && attw --pack ."
+  },
+  "keywords": [
+    "deck-shelves",
+    "steam-deck",
+    "steam",
+    "api"
+  ],
+  "author": "Jonathan Santos",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shelveslabs/deck-shelves-api.git"
+  },
+  "bugs": {
+    "url": "https://github.com/shelveslabs/deck-shelves-api/issues"
+  },
+  "homepage": "https://github.com/shelveslabs/deck-shelves-api#readme",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@biomejs/biome": "~2.6.4",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "jsdom": "^30.1.3",
+    "publint": "^0.3.25",
+    "tsdown": "^0.23.4",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "^5.1.0"
+  },
+  "packageManager": "pnpm@12.18.0"
+}
