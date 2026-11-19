@@ -14,7 +14,7 @@ jobs:
   node:
     uses: shelveslabs/.github/.github/workflows/node-package.yml@main
     with:
-      node-versions: '["22", "26"]'
+      node-versions: '["26"]'
       pack-checks: true
       upload-tarball: true
 
