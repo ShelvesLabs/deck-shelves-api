@@ -1,7 +1,8 @@
-// Context, widget, shelf-renderer, metadata, statistics and recommendation providers.
+// Context, widget, shelf-renderer, statistics and recommendation providers.
 
 import type { Unsubscribe } from "./common";
 
+/** Context a plugin feeds to Deck Shelves. */
 export interface ContextProviderDescriptor {
   id: string;
   displayName: string;
@@ -10,16 +11,18 @@ export interface ContextProviderDescriptor {
   subscribe(cb: (value: unknown) => void): () => void;
 }
 
+/** A widget a plugin draws. */
 export interface WidgetProviderDescriptor {
   id: string;
   displayName: string;
   version?: string | number;
-  /** The widget's content: `unknown` keeps the package free of React; any ReactNode works. */
+  /** The widget's content, opaque, so the package names no UI library. */
   render(size: { width: number; height: number }): unknown;
   refreshPolicy?: number | "focus" | null;
   skeleton?(): unknown;
 }
 
+/** A layout a plugin draws a shelf with. */
 export interface ShelfRendererDescriptor {
   id: string;
   displayName: string;
@@ -35,17 +38,7 @@ export interface ShelfRendererDescriptor {
   virtualizeAfter?: number;
 }
 
-export interface MetadataProviderDescriptor {
-  id: string;
-  displayName: string;
-  version?: string | number;
-  fields: ReadonlyArray<string>;
-  resolve(
-    appids: ReadonlyArray<number>,
-    signal?: AbortSignal,
-  ): Promise<Record<number, Record<string, unknown>>>;
-}
-
+/** Statistics Deck Shelves lists beside its own. */
 export interface StatisticsProviderDescriptor {
   id: string;
   displayName: string;
@@ -63,6 +56,7 @@ export interface StatisticsEntry {
   category?: string;
 }
 
+/** Games a plugin recommends. */
 export interface RecommendationProviderDescriptor {
   id: string;
   displayName: string;
@@ -84,14 +78,15 @@ export interface RecommendationEntry {
 }
 
 export interface ProvidersApi {
+  /** Kept and listed; Deck Shelves reads no context provider yet. */
   registerContextProvider(d: ContextProviderDescriptor): Unsubscribe;
   getRegisteredContextProviders(): ReadonlyArray<ContextProviderDescriptor>;
+  /** Kept and listed; Deck Shelves draws no plugin widget yet. */
   registerWidgetProvider(d: WidgetProviderDescriptor): Unsubscribe;
   getRegisteredWidgetProviders(): ReadonlyArray<WidgetProviderDescriptor>;
+  /** Kept and listed; Deck Shelves draws no shelf with a plugin renderer yet. */
   registerShelfRenderer(d: ShelfRendererDescriptor): Unsubscribe;
   getRegisteredShelfRenderers(): ReadonlyArray<ShelfRendererDescriptor>;
-  registerMetadataProvider(d: MetadataProviderDescriptor): Unsubscribe;
-  getRegisteredMetadataProviders(): ReadonlyArray<MetadataProviderDescriptor>;
 
   registerStatisticsProvider(d: StatisticsProviderDescriptor): Unsubscribe;
   getRegisteredStatisticsProviders(): ReadonlyArray<StatisticsProviderDescriptor>;

@@ -1,7 +1,7 @@
 // Every public type, re-exported by name so the features' member groups stay internal.
 // Modules stay dependency-free so the package works with any bundler.
 
-export type { PublicAppMeta, Unsubscribe } from "./common";
+export type { Unsubscribe } from "./common";
 export type {
   ContextAwareShelfSourceDescriptor,
   ExternalShelfSourceDescriptor,
@@ -12,15 +12,38 @@ export type {
   SmartShelfSourceDescriptor,
 } from "./shelves";
 export type {
-  ExternalFilterTypeDescriptor,
   ExternalSavedFilterDescriptor,
+  FieldOperator,
+  FieldOperators,
+  FieldType,
   PublicCondition,
   PublicConditionGroup,
+  PublicFieldCondition,
   PublicFilterCondition,
   PublicSavedFilter,
   PublicSavedSmartFilter,
 } from "./filters";
-export type { ExternalSortOptionDescriptor } from "./sorting";
+export type {
+  AliasChoice,
+  AliasClockCondition,
+  AliasCondition,
+  AliasFieldCondition,
+  AliasGroup,
+  AliasMember,
+  AliasOption,
+  AliasSortPart,
+  AliasValue,
+  DataCell,
+  DataChange,
+  DataEnvelope,
+  DataProviderDescriptor,
+  DataQuery,
+  FieldDescriptor,
+  FilterAlias,
+  RuleAlias,
+  SortAlias,
+} from "./data";
+export type { OrderProviderDescriptor } from "./sorting";
 export type {
   ExportHandlerDescriptor,
   ExternalImportTypeDescriptor,
@@ -43,7 +66,6 @@ export type { SearchHit, SearchProviderDescriptor } from "./search";
 export type { SideMenuContext, SideMenuEntry, SideMenuProviderDescriptor } from "./side-menu";
 export type {
   ContextProviderDescriptor,
-  MetadataProviderDescriptor,
   RecommendationEntry,
   RecommendationProviderDescriptor,
   ShelfRendererDescriptor,

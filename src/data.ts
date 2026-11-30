@@ -1,0 +1,215 @@
+// Data providers: typed fields whose values Deck Shelves asks for in batches and filters, sorts
+// and shows on itself.
+
+import type { Unsubscribe } from "./common";
+import type { FieldOperator, PublicFieldCondition } from "./filters";
+
+type FieldScope = "game" | "device";
+
+type FieldValueType =
+  | { type: "boolean" }
+  | {
+      type: "number";
+      /** Display text, such as "fps". */
+      unit?: string;
+    }
+  | { type: "percentage" }
+  | { type: "enum"; values: ReadonlyArray<string> }
+  | { type: "string" }
+  | { type: "duration"; unit: "seconds" | "minutes" | "hours" }
+  | { type: "date" }
+  | { type: "datetime" }
+  | { type: "set"; values?: ReadonlyArray<string> };
+
+/** A field a data provider gives values for. */
+export type FieldDescriptor = FieldValueType & {
+  /** `<provider id>.<name>`. */
+  id: string;
+  /** What the field describes: a game, or the device. A consumer skips a scope it does not
+   *  know. */
+  scope: FieldScope;
+  displayName: string;
+  /** Where Deck Shelves offers the field: conditions, sorts, widgets. One or more. */
+  uses: ReadonlyArray<"filter" | "sort" | "widget">;
+  /** Seconds after which a value counts as stale. */
+  maxAge?: number;
+  /** Whether the value differs between accounts; only then does a query carry the account. */
+  dependsOnAccount: boolean;
+  /** Draws a condition editor for a field the generated one does not cover. */
+  renderEditor?(props: {
+    condition: PublicFieldCondition;
+    onChange: (next: PublicFieldCondition) => void;
+  }): unknown;
+};
+
+/** What Deck Shelves asks a data provider for. Entity ids are app ids in decimal for `game` and
+ *  `local` for `device`. */
+export interface DataQuery {
+  scope: FieldScope;
+  entities: ReadonlyArray<string>;
+  fields: ReadonlyArray<string>;
+  /** The signed-in account, opaque, when a field asked depends on it; null otherwise. */
+  account: unknown;
+  /** Rises each time Deck Shelves invalidates some of the provider's values. */
+  revision: number;
+}
+
+/** One field of one entity. A known value is a flag for `boolean`; a number for `number`,
+ *  `percentage` and `duration`, in the field's unit; text for `string` and `enum`; a day as
+ *  `YYYY-MM-DD` for `date`; milliseconds since the epoch for `datetime`; distinct texts for `set`.
+ *  `false`, `0`, `""` and `[]` are known values. */
+export type DataCell =
+  | { known: true; value: boolean | number | string | ReadonlyArray<string> }
+  | { known: false; value?: undefined };
+
+/** A data provider's answer to a query. */
+export interface DataEnvelope {
+  /** By entity id, then field id. */
+  cells: Readonly<Record<string, Readonly<Record<string, DataCell>>>>;
+  /** False when a cell asked for is missing; Deck Shelves reads it as unknown. */
+  complete: boolean;
+  /** True when the provider could not reach its source. */
+  offline?: boolean;
+}
+
+/** The values that changed: a list left out means all of them. */
+export interface DataChange {
+  entities?: ReadonlyArray<string>;
+  fields?: ReadonlyArray<string>;
+}
+
+type Constant = boolean | number | string | ReadonlyArray<string> | ReadonlyArray<number>;
+
+/** A value read from the stored condition's options. */
+export interface AliasOption {
+  option: string;
+  /** Stands for a missing option, and for a stored value of another kind than it. */
+  default?: Constant;
+  /** From the option's values, as text, to the field's; a list is read member by member. A value
+   *  the table does not name leaves the stored condition unread. */
+  map?: Readonly<Record<string, Constant>>;
+  /** Multiplies a number. */
+  times?: number;
+}
+
+/** A property of the member a group on a stored list is reading. */
+export interface AliasMember {
+  member: string;
+}
+
+/** A constant, a stored option, a member's property, a list of those, or the time that many
+ *  seconds before now. */
+export type AliasValue =
+  | Constant
+  | AliasOption
+  | AliasMember
+  | ReadonlyArray<Constant | AliasOption | AliasMember>
+  | { secondsAgo: number | AliasOption };
+
+/** A field condition whose value may come from the stored options. */
+export interface AliasFieldCondition {
+  field: string;
+  operator: FieldOperator;
+  value?: AliasValue;
+  negate?: boolean;
+  matchCase?: boolean;
+  /** False compares text without case, marks or punctuation. */
+  matchMarks?: boolean;
+  /** Tested in place of a value that is not known. */
+  unknownAs?: Constant;
+  /** The answer, before `negate`, for a value that is not known. */
+  ifUnknown?: boolean;
+}
+
+/** Tests the clock in local time: the `hour` (0 to 23), the `weekday` (0 for Sunday), the
+ *  `month` (1 to 12) or the `day` as `MM-DD`. `within` takes a first and a last value: hours up to
+ *  the last, days through it, past midnight or the new year when the last comes first, every hour
+ *  when the two hours are equal. */
+export interface AliasClockCondition {
+  clock: "hour" | "weekday" | "month" | "day";
+  operator: "within" | "isAnyOf";
+  value?: AliasValue;
+  negate?: boolean;
+}
+
+/** All, any or a weighted share of its conditions. Without conditions, `all` passes and `any`
+ *  fails. A weighted group passes when the weights of the conditions that pass reach `threshold`
+ *  (1 unset); each weight is 1 unset. */
+export interface AliasGroup {
+  match: "all" | "any" | "weighted";
+  /** The conditions, the stored option that holds stored conditions, or one condition for each
+   *  member of a stored list: the member as its value, or the value the template reads from the
+   *  member's properties, the member failing when one is missing. */
+  conditions:
+    | ReadonlyArray<AliasCondition>
+    | { option: string }
+    | { option: string; each: AliasFieldCondition | AliasClockCondition };
+  weights?: ReadonlyArray<number> | { option: string };
+  threshold?: AliasValue;
+  negate?: boolean;
+}
+
+/** The condition for the stored option's value, as text; then the one for a missing option, for
+ *  an empty text or list, and for any other value. With none that applies, it passes. */
+export interface AliasChoice {
+  option: string;
+  cases?: Readonly<Record<string, AliasCondition>>;
+  ifMissing?: AliasCondition;
+  ifEmpty?: AliasCondition;
+  otherwise?: AliasCondition;
+}
+
+export type AliasCondition = AliasFieldCondition | AliasClockCondition | AliasGroup | AliasChoice;
+
+/** Reads a stored condition on `filterType` as conditions on the provider's fields, with the
+ *  stored condition's options. The stored negation negates the whole condition. */
+export interface FilterAlias {
+  filterType: string;
+  condition: AliasCondition;
+  /** Whether a composite's condition on its joined result may hold this type. */
+  joined?: boolean;
+}
+
+/** One step of a sort alias: a field's value, or whether an app passes a condition (those that
+ *  pass sort after the others). Ascending unless `descending`. */
+export type AliasSortPart =
+  | { field: string; descending?: boolean; unknownAs?: Constant }
+  | { condition: AliasCondition; descending?: boolean };
+
+/** Orders by its parts in turn when a shelf sorts by `sortKey`; reversed alone, the whole order
+ *  reverses. */
+export interface SortAlias {
+  sortKey: string;
+  parts: ReadonlyArray<AliasSortPart>;
+}
+
+/** Reads a stored visibility or trigger rule of `ruleKind` as conditions on the provider's device
+ *  fields, the rule's own fields as the options; the rule's `not` negates it. A profile trigger
+ *  counts the rule only while `evidence`, when given, holds. */
+export interface RuleAlias {
+  ruleKind: string;
+  condition: AliasCondition;
+  evidence?: AliasCondition;
+}
+
+/** Gives the values of its fields for games or the device. */
+export interface DataProviderDescriptor {
+  /** Holds no dot; prefixes every field id. */
+  id: string;
+  displayName: string;
+  version?: string | number;
+  fields: ReadonlyArray<FieldDescriptor>;
+  /** Answers every entity and field asked in one call; `signal` aborts when the answer is no
+   *  longer needed. */
+  resolve(query: DataQuery, signal: AbortSignal): Promise<DataEnvelope>;
+  /** Tells Deck Shelves which values to ask for again. */
+  subscribe?(onChange: (change: DataChange) => void): Unsubscribe;
+  /** Filter types, sort keys and rule kinds read as conditions and sorts on the provider's
+   *  fields. */
+  aliases?: ReadonlyArray<FilterAlias | SortAlias | RuleAlias>;
+}
+
+export interface DataApi {
+  registerDataProvider(d: DataProviderDescriptor): Unsubscribe;
+  getRegisteredDataProviders(): ReadonlyArray<DataProviderDescriptor>;
+}

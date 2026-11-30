@@ -8,11 +8,15 @@ import type {
   DeckShelvesGlobal,
   DeckShelvesIntegration,
 } from "./contract";
+import { CONTRACT_VERSION } from "./version";
 
 // A registered symbol, so every copy of the client that plugins bundle shares one queue.
 const PENDING_KEY = Symbol.for("deck-shelves/pending");
 const READY_EVENT = "deck-shelves:ready";
 const TEARDOWN_EVENT = "deck-shelves:teardown";
+const OWN_RANGE = `>=${CONTRACT_VERSION} <${Number.parseInt(CONTRACT_VERSION, 10) + 1}.0.0`;
+
+const ranged = new WeakMap<DeckShelvesIntegration, DeckShelvesIntegration>();
 
 type PendingEntry = {
   integration: DeckShelvesIntegration;
@@ -58,6 +62,20 @@ function listen(event: string, handler: () => void): Unsubscribe {
   };
 }
 
+// Derived rather than spread, so a class instance's methods and getters still reach Deck Shelves;
+// one per object, so registering it again hands the same one.
+function withRange(integration: DeckShelvesIntegration): DeckShelvesIntegration {
+  if (integration.apiRange !== undefined) return integration;
+  let handed = ranged.get(integration);
+  if (!handed) {
+    handed = Object.create(integration, {
+      apiRange: { value: OWN_RANGE, enumerable: true },
+    }) as DeckShelvesIntegration;
+    ranged.set(integration, handed);
+  }
+  return handed;
+}
+
 function messageOf(error: unknown): string {
   try {
     return String(error instanceof Error ? error.message : error);
@@ -78,17 +96,19 @@ function report(
   } catch {}
 }
 
-/** Registers an integration now or once Deck Shelves loads; returns the call that cancels it.
- *  `onError` hears the errors of the queued path; on the direct path they are thrown. */
+/** Registers an integration now or once Deck Shelves loads; returns its cancel. Without an
+ *  `apiRange`, Deck Shelves gets an object derived from it with this package's range. Queued-path
+ *  errors go to `onError`; direct-path ones are thrown. */
 export function register(
   integration: DeckShelvesIntegration,
   options?: DeckShelvesClientOptions,
 ): Unsubscribe {
+  const handed = withRange(integration);
   const ds = getDeckShelves();
   if (ds && typeof ds.register === "function") {
-    return ds.register(integration);
+    return ds.register(handed);
   }
-  const entry: PendingEntry = { integration };
+  const entry: PendingEntry = { integration: handed };
   const queue = getPendingQueue();
   queue.push(entry);
   // The plugin drains the queue when it installs the global; this listener covers a
@@ -118,8 +138,7 @@ export function register(
   };
 }
 
-/** The live API when Deck Shelves is loaded, else null. For short-lived scripts; plugins use
- *  `register()` and get the API in `onMount`. */
+/** The live API when Deck Shelves is loaded, else null; for short-lived scripts. */
 export function getApi(): DeckShelvesGlobal["api"] | null {
   return getDeckShelves()?.api ?? null;
 }
@@ -129,8 +148,7 @@ export function isReady(): boolean {
   return getDeckShelves() !== null;
 }
 
-/** Calls `cb` once when Deck Shelves is ready, on the next microtask if it already is. An
- *  error `cb` throws goes to `onError`. */
+/** Calls `cb` once Deck Shelves is ready, on a later microtask if it already is. */
 export function onReady(
   cb: (api: DeckShelvesGlobal["api"]) => void,
   options?: DeckShelvesClientOptions,
@@ -163,8 +181,7 @@ export function onReady(
   };
 }
 
-/** Calls `cb` on every Deck Shelves teardown (unload, reload, settings reset). An error `cb`
- *  throws goes to `onError`. */
+/** Calls `cb` on every Deck Shelves teardown: unload, reload or reset. */
 export function onTeardown(cb: () => void, options?: DeckShelvesClientOptions): Unsubscribe {
   return listen(TEARDOWN_EVENT, () => {
     try {

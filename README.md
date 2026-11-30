@@ -13,7 +13,7 @@
 
 TypeScript API for integrating with [Deck Shelves](https://github.com/santojon/Deck-Shelves), the plugin that adds configurable shelves to the Steam Deck home screen.
 
-Plugins register shelf sources, filters, sort options, import and export handlers, search and side-menu entries and several kinds of providers; Deck Shelves treats them as its own. They can also read profiles, integrations, the settings and the environment, and follow Deck Shelves loading and unloading.
+Plugins register shelf sources, data providers with typed fields, order providers, saved filters, import and export handlers, search and side-menu entries, and statistics and recommendation providers. Deck Shelves filters and sorts on the fields itself, asking a provider for many games in one call, so stored shelves never hold plugin code. Plugins can also read the shelves, profiles, integrations, settings and environment, and follow Deck Shelves loading and unloading.
 
 ## Install
 
@@ -26,7 +26,7 @@ The package has no runtime dependencies and ships ESM and CJS builds, each with 
 ## Quick start
 
 ```ts
-import { register } from "@deck-shelves/api";
+import { type DataCell, register } from "@deck-shelves/api";
 
 const off = register({
   name: "my-plugin",
@@ -41,19 +41,46 @@ const off = register({
       },
     });
 
-    api.subscribeFocusedCard((info) => {
-      if (info) console.log("focused", info.appid, "on shelf", info.shelfId);
+    api.registerDataProvider({
+      id: "lengths",
+      displayName: "Game lengths",
+      fields: [
+        {
+          id: "lengths.story",
+          scope: "game",
+          type: "duration",
+          unit: "hours",
+          displayName: "Story length",
+          uses: ["filter", "sort"],
+          dependsOnAccount: false,
+        },
+      ],
+      async resolve(query, signal) {
+        const hours = await fetchLengths(query.entities, signal); // app id -> hours
+        const cells: Record<string, Record<string, DataCell>> = {};
+        for (const id of query.entities) {
+          const story = hours[id];
+          cells[id] = {
+            "lengths.story": story === undefined ? { known: false } : { known: true, value: story },
+          };
+        }
+        return { cells, complete: true };
+      },
     });
   },
   onUnmount() {
-    // The api passed to onMount is stale from here on.
+    // The api passed to onMount does nothing from here on.
   },
 });
 
 // Call off() when your plugin unloads.
 ```
 
-`register` works whether Deck Shelves loaded before or after your module: if it is not there yet, the integration waits in a queue and is registered on the `deck-shelves:ready` event. `off()` cancels it in either case.
+The user can then keep a shelf of the games whose `lengths.story` is under 10 hours, or sort a shelf by it. `register` works whether Deck Shelves loaded before or after your module: if it is not there yet, the integration waits in a queue and is registered on the `deck-shelves:ready` event. `off()` cancels it in either case.
+
+## Versions
+
+The contract is versioned apart from Deck Shelves: an additive change raises its minor, a breaking one its major. An integration states the contract versions it works with in `apiRange`, such as `">=5.0.0 <6.0.0"`, and Deck Shelves mounts it only when its own contract version is in range; one out of range is listed as refused in its diagnostics, with nothing registered. Without an `apiRange`, `register` fills in this package's: from its version up to the next major. Inside the range, feature-detect members newer than its lower bound. `getEnvironment()` gives the running contract's `contractVersion`.
 
 ## Errors
 
@@ -76,36 +103,26 @@ The message is for logs; pick your own text by `code` if you show something to t
 
 ## API
 
-| Surface                | Method                              | Snapshot                  | Subscribe                  |
-| ---------------------- | ----------------------------------- | ------------------------- | -------------------------- |
-| Regular shelf sources  | `registerShelfSource`               | `getShelves`              | `subscribeShelves`         |
-| Smart shelf sources    | `registerSmartShelfSource`          | `getSmartShelves`         | `subscribeSmartShelves`    |
-| Context-aware shelf sources | `registerContextAwareShelfSource` | `getRegisteredContextAwareShelfSources` | —          |
-| Filter types           | `registerFilterType`                | `getRegisteredFilterTypes`| —                          |
-| Sort options           | `registerSortOption`                | `getRegisteredSortOptions`| —                          |
-| Import / Export types  | `registerImportType` / `registerExportType` | `getRegisteredImportTypes` | —                  |
-| Saved filters          | `registerSavedFilter`               | `getSavedFilters`         | `subscribeSavedFilters`    |
-| Search providers  | `registerSearchProvider`            | `getRegisteredSearchProviders` | —                     |
-| Side-menu entries | `registerSideMenuProvider`          | `getRegisteredSideMenuProviders` | —                   |
-| Context providers | `registerContextProvider`           | `getRegisteredContextProviders` | —                    |
-| Widget providers  | `registerWidgetProvider`            | `getRegisteredWidgetProviders`  | —                    |
-| Shelf renderers   | `registerShelfRenderer`             | `getRegisteredShelfRenderers`   | —                    |
-| Metadata providers| `registerMetadataProvider`          | `getRegisteredMetadataProviders`| —                    |
-| Statistics providers   | `registerStatisticsProvider`        | `getRegisteredStatisticsProviders` | —                 |
-| Recommendation providers | `registerRecommendationProvider`  | `getRegisteredRecommendationProviders` | —             |
-| Profiles               | —                                   | `getProfiles` / `getActiveProfile` | `subscribeProfiles`  |
-| Integrations           | —                                   | `getIntegrations`         | `subscribeIntegrations`    |
-| Settings snapshot      | —                                   | `getSettingsSnapshot`     | `subscribeSettingsSnapshot`|
-| Focus tracking         | —                                   | `getFocusedCard`          | `subscribeFocusedCard`     |
-| Manual shelf refresh   | `refreshShelf(shelfId)`             | —                         | —                          |
-| Asset URLs             | `getAssetUrls(appid, type)`         | —                         | —                          |
-| Built-in catalogs    | `listTriggerCatalog` / `listShelfTemplates` / `listShortcuts` / `listKeyboardShortcuts` | — | — |
-| Environment probes     | `getEnvironment` (incl. `.os`) | — | —              |
-| Lifecycle helpers      | `onReady(cb)` / `onTeardown(cb)` (package exports), each with an optional `{ onError }` | — | —      |
+| Surface | Register | Read | Subscribe |
+| --- | --- | --- | --- |
+| Shelf sources | `registerShelfSource`, `registerSmartShelfSource`, `registerContextAwareShelfSource` | `getRegisteredSources`, `getRegisteredSmartSources`, `getRegisteredContextAwareShelfSources` | — |
+| Shelves | — | `getShelves`, `getSmartShelves`, `refreshShelf(shelfId)` | `subscribeShelves`, `subscribeSmartShelves` |
+| Data providers | `registerDataProvider` | `getRegisteredDataProviders` | — |
+| Order providers | `registerOrderProvider` | `getRegisteredOrderProviders` | — |
+| Saved filters | `registerSavedFilter` | `getSavedFilters`, `getSavedSmartFilters` | `subscribeSavedFilters` |
+| Import and export | `registerImportType`, `registerExportHandler`, `registerImportHandler` | `getRegisteredImportTypes`, `getRegisteredImportTypesForTarget`, `getRegisteredExportHandlers`, `getRegisteredImportHandlers` | — |
+| Search | `registerSearchProvider` | `getRegisteredSearchProviders` | — |
+| Side menu | `registerSideMenuProvider` | `getRegisteredSideMenuProviders` | — |
+| Statistics, recommendations | `registerStatisticsProvider`, `registerRecommendationProvider` | `getRegisteredStatisticsProviders`, `getRegisteredRecommendationProviders` | — |
+| Context, widgets, shelf renderers | `registerContextProvider`, `registerWidgetProvider`, `registerShelfRenderer` | `getRegisteredContextProviders`, `getRegisteredWidgetProviders`, `getRegisteredShelfRenderers` | — |
+| Translations | `registerTranslations(locale, dict)` | — | — |
+| Focus | — | `getFocusedCard` | `subscribeFocusedCard` |
+| Asset URLs | — | `getAssetUrls(appid, type)` | — |
+| Profiles, integrations | — | `getProfiles`, `getActiveProfile`, `getIntegrations` | `subscribeProfiles`, `subscribeIntegrations` |
+| Settings, environment | — | `getSettingsSnapshot`, `getEnvironment` | `subscribeSettingsSnapshot` |
+| Built-in catalogs | — | `listTriggerCatalog`, `listShelfTemplates`, `listShortcuts`, `listKeyboardShortcuts` | — |
 
-The full surface is `DeckShelvesPublicAPI` in `src/contract.ts`. A context-aware source's `resolve` also gets the focused game and an `AbortSignal`, and Deck Shelves refreshes and cancels it as the focus moves. For short-lived scripts, `getApi()` and `isReady()` read the live API directly.
-
-`api.version` (currently `5`) changes only on a breaking change; members added within a version are feature-detected.
+The full surface is `DeckShelvesPublicAPI`. A condition is a filter condition (`{ filter, options }`), a field condition (`{ field, operator, value }`, with the operators of the field's type in `FieldOperators`) or a group of them; a sort key is one an alias defines, a field offered for sorts, an order provider's id, or `manual`, `random` or `source_order`. A data provider's `aliases` say, as data, how a filter type reads as conditions on its fields (`FilterAlias`), how a sort key orders by them (`SortAlias`) and how a visibility or trigger rule kind reads as conditions on its device fields and the clock (`RuleAlias`). Deck Shelves' own filter types, sort keys and rule kinds are aliases of the same shapes, and a plugin's earlier filter types become aliases too. Context providers, widgets and shelf renderers are registered and listed, and have no effect yet. Besides `register`, the package exports `onReady(cb)` and `onTeardown(cb)`, each with an optional `{ onError }`, and `getApi()` and `isReady()` for short-lived scripts.
 
 ## Development
 
@@ -113,6 +130,7 @@ The full surface is `DeckShelvesPublicAPI` in `src/contract.ts`. A context-aware
 pnpm install
 pnpm check   # format and lint, typecheck, tests
 pnpm build
+pnpm check:pack   # package lint, type resolution and the built files
 ```
 
 Contributing, releases and security reports follow the organization's [defaults](https://github.com/shelveslabs/.github); issues with the plugin itself belong in the plugin's repository.

@@ -24,7 +24,10 @@ export interface PublicSettingsSnapshot {
 /** Versions, locale and display mode, for integrations that differ across releases or UIs. */
 export interface EnvironmentInfo {
   pluginVersion: string;
+  /** The contract's major. */
   apiVersion: number;
+  /** The contract's version, such as "5.0.0". */
+  contractVersion: string;
   locale: string;
   isGamepadUi: boolean;
   /** "SteamOS", "Windows", "macOS" or "Linux", guessed from the user agent; undefined when

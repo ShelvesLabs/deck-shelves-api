@@ -1,6 +1,7 @@
 import { describe, expectTypeOf, it } from "vitest";
 import type { AssetsApi } from "./assets";
 import type { CatalogsApi } from "./catalogs";
+import type { DataApi } from "./data";
 import type { FiltersApi } from "./filters";
 import type { FocusApi } from "./focus";
 import type { I18nApi } from "./i18n";
@@ -18,6 +19,11 @@ import type {
   AssetType,
   ContextAwareShelfSourceDescriptor,
   ContextProviderDescriptor,
+  DataCell,
+  DataChange,
+  DataEnvelope,
+  DataProviderDescriptor,
+  DataQuery,
   DeckShelvesClientError,
   DeckShelvesClientOptions,
   DeckShelvesGlobal,
@@ -25,20 +31,26 @@ import type {
   DeckShelvesPublicAPI,
   EnvironmentInfo,
   ExportHandlerDescriptor,
-  ExternalFilterTypeDescriptor,
   ExternalImportTypeDescriptor,
   ExternalSavedFilterDescriptor,
   ExternalShelfSourceDescriptor,
-  ExternalSortOptionDescriptor,
+  AliasCondition,
+  AliasSortPart,
+  FilterAlias,
+  RuleAlias,
+  SortAlias,
+  FieldDescriptor,
+  FieldOperator,
+  FieldType,
   FocusedCardInfo,
   ImportHandlerDescriptor,
   ImportTarget,
   IntegrationInfo,
-  MetadataProviderDescriptor,
+  OrderProviderDescriptor,
   ParsedImport,
-  PublicAppMeta,
   PublicCondition,
   PublicConditionGroup,
+  PublicFieldCondition,
   PublicFilterCondition,
   PublicKeyboardShortcut,
   PublicProfile,
@@ -72,19 +84,19 @@ import type {
 
 type Api = DeckShelvesPublicAPI;
 type Ids = Promise<number[]> | number[];
+type Composite = Extract<PublicShelfSource, { type: "composite" }>;
+type Entry = Composite["sources"][number];
+type Condition<O extends FieldOperator, V> = {
+  field: string;
+  operator: O;
+  value: V;
+};
 
 describe("Deck Shelves public API", () => {
-  it("declares the unsubscribe and the app metadata with both naming styles", () => {
+  it("declares the unsubscribe and no shape of app data", () => {
     expectTypeOf<Unsubscribe>().toEqualTypeOf<() => void>();
-    expectTypeOf<PublicAppMeta["appid"]>().toBeNumber();
-    expectTypeOf<PublicAppMeta["name"]>().toBeString();
-    expectTypeOf<{ appid: number; name: string }>().toExtend<PublicAppMeta>();
-    expectTypeOf<PublicAppMeta["isSteam"]>().toEqualTypeOf<boolean | undefined>();
-    expectTypeOf<PublicAppMeta["playtimeMinutes"]>().toEqualTypeOf<number | undefined>();
-    expectTypeOf<PublicAppMeta["heroUrl"]>().toEqualTypeOf<string | undefined>();
-    expectTypeOf<PublicAppMeta["is_non_steam"]>().toEqualTypeOf<boolean | undefined>();
-    expectTypeOf<PublicAppMeta["playtime_forever"]>().toEqualTypeOf<number | undefined>();
-    expectTypeOf<PublicAppMeta["is_hidden"]>().toEqualTypeOf<boolean | undefined>();
+    // @ts-expect-error app data enters as fields, never as a projection
+    expectTypeOf<import("./types").PublicAppMeta>();
   });
 
   it("declares the shelves, the eight source kinds and three descriptors", () => {
@@ -96,26 +108,59 @@ describe("Deck Shelves public API", () => {
       source: PublicShelfSource;
       limit?: number;
       sort?: string | string[];
+      sortReverse?: boolean | boolean[];
     }>();
     expectTypeOf<PublicShelfSource["type"]>().toEqualTypeOf<
       "collection" | "tab" | "filter" | "external" | "smart" | "wishlist" | "store" | "composite"
     >();
-    expectTypeOf<PublicSmartShelf["mode"]>().toBeString();
-    expectTypeOf<PublicSmartShelf["smartParams"]>().toEqualTypeOf<
-      Record<string, number> | undefined
+    expectTypeOf<Extract<PublicShelfSource, { type: "filter" }>["filter"]>().toEqualTypeOf<
+      { sort?: string; condition?: PublicCondition } | undefined
     >();
+    expectTypeOf<PublicSmartShelf["mode"]>().toBeString();
     expectTypeOf<ExternalShelfSourceDescriptor["resolve"]>().toEqualTypeOf<
       (limit: number) => Ids
     >();
     expectTypeOf<SmartShelfSourceDescriptor["resolve"]>().toEqualTypeOf<
-      (limit: number, params?: Readonly<Record<string, number>>) => number[] | Promise<number[]>
+      (
+        limit: number,
+        params?: Readonly<Record<string, number>>,
+        context?: ShelfResolveContext,
+      ) => number[] | Promise<number[]>
+    >();
+    expectTypeOf<(limit: number, params?: Readonly<Record<string, number>>) => number[]>().toExtend<
+      SmartShelfSourceDescriptor["resolve"]
     >();
     expectTypeOf<SmartShelfSourceDescriptor["defaultParams"]>().toEqualTypeOf<
       Readonly<Record<string, number>> | undefined
     >();
+    expectTypeOf<NonNullable<SmartShelfSourceDescriptor["paramMeta"]>[string]>().toEqualTypeOf<{
+      label: string;
+      min: number;
+      max: number;
+      step: number;
+      unit?: string;
+    }>();
     expectTypeOf<ContextAwareShelfSourceDescriptor["context"]>().toEqualTypeOf<
       { requiresFocusedApp?: boolean } | undefined
     >();
+  });
+
+  it("gives a composite a joined-result condition, and each source its own pick", () => {
+    expectTypeOf<Composite["combine"]>().toEqualTypeOf<"union" | "intersection">();
+    expectTypeOf<Composite["postFilter"]>().toEqualTypeOf<PublicCondition | undefined>();
+    expectTypeOf<Entry["sort"]>().toEqualTypeOf<string | string[] | undefined>();
+    expectTypeOf<Entry["sortReverse"]>().toEqualTypeOf<boolean | boolean[] | undefined>();
+    expectTypeOf<Entry["limit"]>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<Entry["manualOrder"]>().toEqualTypeOf<number[] | undefined>();
+    expectTypeOf<Composite>().not.toHaveProperty("orderPolicy");
+    expectTypeOf<Entry>().not.toHaveProperty("entryOrder");
+    expectTypeOf<Entry>().not.toHaveProperty("entryLimit");
+    expectTypeOf<{ type: "wishlist" }>().toExtend<Entry>();
+    expectTypeOf<{
+      type: "composite";
+      combine: "union";
+      sources: [{ type: "composite"; combine: "intersection"; sources: [] }];
+    }>().toExtend<PublicShelfSource>();
   });
 
   it("keeps the context-aware descriptor assignable to the plain one", () => {
@@ -176,7 +221,7 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<Api["refreshShelf"]>().toEqualTypeOf<(shelfId: string) => void>();
   });
 
-  it("declares the filter shapes and offers the filters members", () => {
+  it("declares the three kinds of condition and the saved filters", () => {
     expectTypeOf<PublicFilterCondition>().toEqualTypeOf<{
       filter: string;
       options?: Readonly<Record<string, unknown>>;
@@ -187,34 +232,40 @@ describe("Deck Shelves public API", () => {
       conditions: ReadonlyArray<PublicCondition>;
       negate?: boolean;
     }>();
-    expectTypeOf<PublicCondition>().toEqualTypeOf<PublicFilterCondition | PublicConditionGroup>();
-    expectTypeOf<PublicSavedFilter["condition"]>().toEqualTypeOf<PublicCondition | undefined>();
-    expectTypeOf<PublicSavedSmartFilter["condition"]>().toEqualTypeOf<
-      PublicCondition | undefined
+    expectTypeOf<PublicCondition>().toEqualTypeOf<
+      PublicFilterCondition | PublicFieldCondition | PublicConditionGroup
     >();
-    expectTypeOf<PublicSavedSmartFilter["smartParams"]>().toEqualTypeOf<
-      Record<string, number> | undefined
-    >();
-    expectTypeOf<PublicSavedSmartFilter["visibleDaysOfWeek"]>().toEqualTypeOf<
-      ReadonlyArray<number> | undefined
-    >();
-    expectTypeOf<ExternalFilterTypeDescriptor["evaluate"]>().toEqualTypeOf<
-      (app: PublicAppMeta, options?: Record<string, unknown>) => boolean
-    >();
-    expectTypeOf<ExternalFilterTypeDescriptor["defaultOptions"]>().toEqualTypeOf<
-      Readonly<Record<string, unknown>> | undefined
-    >();
-    expectTypeOf<ExternalSavedFilterDescriptor["condition"]>().toEqualTypeOf<
-      PublicCondition | undefined
-    >();
-    expectTypeOf<Api["registerFilterType"]>().toEqualTypeOf<
-      (d: ExternalFilterTypeDescriptor) => Unsubscribe
-    >();
+    expectTypeOf<PublicSavedFilter>().toEqualTypeOf<{
+      id: string;
+      name: string;
+      description?: string;
+      condition?: PublicCondition;
+    }>();
+    expectTypeOf<PublicSavedSmartFilter>().toEqualTypeOf<{
+      id: string;
+      name: string;
+      description?: string;
+      mode?: string;
+      smartParams?: Record<string, number>;
+      condition?: PublicCondition;
+      sort?: string | ReadonlyArray<string>;
+      sortReverse?: boolean | ReadonlyArray<boolean>;
+      limit?: number;
+      visibleHours?: ReadonlyArray<number>;
+      visibleDaysOfWeek?: ReadonlyArray<number>;
+    }>();
+    expectTypeOf<ExternalSavedFilterDescriptor>().toEqualTypeOf<{
+      id: string;
+      name: string;
+      description?: string;
+      version?: string | number;
+      condition?: PublicCondition;
+    }>();
+  });
+
+  it("offers the filters members and no filter type a plugin adds", () => {
     expectTypeOf<Api["registerSavedFilter"]>().toEqualTypeOf<
       (d: ExternalSavedFilterDescriptor) => Unsubscribe
-    >();
-    expectTypeOf<Api["getRegisteredFilterTypes"]>().returns.toEqualTypeOf<
-      ReadonlyArray<ExternalFilterTypeDescriptor>
     >();
     expectTypeOf<Api["getSavedFilters"]>().returns.toEqualTypeOf<
       ReadonlyArray<PublicSavedFilter>
@@ -225,18 +276,340 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<Api["subscribeSavedFilters"]>().toEqualTypeOf<
       (cb: (filters: ReadonlyArray<PublicSavedFilter>) => void) => Unsubscribe
     >();
+    expectTypeOf<Api>().not.toHaveProperty("registerFilterType");
+    expectTypeOf<Api>().not.toHaveProperty("getRegisteredFilterTypes");
+    // @ts-expect-error a plugin's data enters conditions as fields
+    expectTypeOf<import("./types").ExternalFilterTypeDescriptor>();
   });
 
-  it("declares the sort option descriptor and offers the sorting members", () => {
-    expectTypeOf<ExternalSortOptionDescriptor["sort"]>().toEqualTypeOf<
-      (ids: number[] | ReadonlyArray<number>, apps: ReadonlyArray<PublicAppMeta>) => number[]
+  it("takes each operator of the table with the value of its field type", () => {
+    type Numeric = "number" | "percentage" | "duration";
+    expectTypeOf<Condition<"equals", true>>().toExtend<PublicFieldCondition<"boolean">>();
+    expectTypeOf<Condition<"equals", 3>>().toExtend<PublicFieldCondition<Numeric>>();
+    for (const operator of [
+      "lessThan",
+      "lessThanOrEqual",
+      "greaterThan",
+      "greaterThanOrEqual",
+    ] as const) {
+      expectTypeOf<Condition<typeof operator, 3>>().toExtend<PublicFieldCondition<Numeric>>();
+    }
+    expectTypeOf<Condition<"between", readonly [1, 5]>>().toExtend<PublicFieldCondition<Numeric>>();
+    expectTypeOf<Condition<"isAnyOf", readonly [1, 5]>>().toExtend<PublicFieldCondition<Numeric>>();
+    expectTypeOf<Condition<"isAnyOf", readonly ["a", "b"]>>().toExtend<
+      PublicFieldCondition<"enum">
     >();
-    expectTypeOf<Api["registerSortOption"]>().toEqualTypeOf<
-      (d: ExternalSortOptionDescriptor) => Unsubscribe
+    expectTypeOf<Condition<"contains", "ab">>().toExtend<PublicFieldCondition<"string">>();
+    expectTypeOf<Condition<"startsWith", "ab">>().toExtend<PublicFieldCondition<"string">>();
+    expectTypeOf<Condition<"matches", "^a.b$">>().toExtend<PublicFieldCondition<"string">>();
+    expectTypeOf<Condition<"isAnyOf", readonly ["ab"]>>().toExtend<
+      PublicFieldCondition<"string">
     >();
-    expectTypeOf<Api["getRegisteredSortOptions"]>().returns.toEqualTypeOf<
-      ReadonlyArray<ExternalSortOptionDescriptor>
+    for (const operator of [
+      "lessThan",
+      "lessThanOrEqual",
+      "greaterThan",
+      "greaterThanOrEqual",
+    ] as const) {
+      expectTypeOf<Condition<typeof operator, 1767225600000>>().toExtend<
+        PublicFieldCondition<"datetime">
+      >();
+    }
+    for (const day of ["date", "datetime"] as const) {
+      type Day = typeof day;
+      expectTypeOf<Condition<"before", "2026-01-02">>().toExtend<PublicFieldCondition<Day>>();
+      expectTypeOf<Condition<"after", "2026-01-02">>().toExtend<PublicFieldCondition<Day>>();
+      expectTypeOf<Condition<"between", readonly ["2026-01-01", "2026-01-31"]>>().toExtend<
+        PublicFieldCondition<Day>
+      >();
+      expectTypeOf<Condition<"withinLastDays", 7>>().toExtend<PublicFieldCondition<Day>>();
+    }
+    expectTypeOf<Condition<"has", "a">>().toExtend<PublicFieldCondition<"set">>();
+    expectTypeOf<Condition<"hasAnyOf", readonly ["a"]>>().toExtend<PublicFieldCondition<"set">>();
+    expectTypeOf<Condition<"hasAllOf", readonly ["a"]>>().toExtend<PublicFieldCondition<"set">>();
+    expectTypeOf<{ field: string; operator: "isEmpty" }>().toExtend<PublicFieldCondition<"set">>();
+    expectTypeOf<{ field: string; operator: "isKnown" }>().toExtend<
+      PublicFieldCondition<FieldType>
     >();
+    expectTypeOf<{ field: string; operator: "isUnknown" }>().toExtend<
+      PublicFieldCondition<"boolean">
+    >();
+  });
+
+  it("refuses a value that does not fit its operator", () => {
+    expectTypeOf<Condition<"between", readonly [1]>>().not.toExtend<
+      PublicFieldCondition<"number">
+    >();
+    expectTypeOf<Condition<"isEmpty", "a">>().not.toExtend<PublicFieldCondition<"set">>();
+    expectTypeOf<Condition<"equals", 1>>().not.toExtend<PublicFieldCondition<"boolean">>();
+    expectTypeOf<Condition<"equals", "a">>().not.toExtend<PublicFieldCondition<"string">>();
+    expectTypeOf<Condition<"lessThan", 1>>().not.toExtend<PublicFieldCondition<"date">>();
+  });
+
+  it("keeps a field condition's value, negation and match case optional", () => {
+    expectTypeOf<{ field: string; operator: "contains" }>().toExtend<PublicFieldCondition>();
+    expectTypeOf<PublicFieldCondition["negate"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<PublicFieldCondition["matchCase"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<PublicFieldCondition["field"]>().toBeString();
+    expectTypeOf<FieldOperator>().toEqualTypeOf<
+      | "equals"
+      | "lessThan"
+      | "lessThanOrEqual"
+      | "greaterThan"
+      | "greaterThanOrEqual"
+      | "between"
+      | "isAnyOf"
+      | "contains"
+      | "startsWith"
+      | "matches"
+      | "before"
+      | "after"
+      | "withinLastDays"
+      | "has"
+      | "hasAnyOf"
+      | "hasAllOf"
+      | "isEmpty"
+      | "isKnown"
+      | "isUnknown"
+    >();
+  });
+
+  it("declares the order provider and offers the sorting members", () => {
+    expectTypeOf<OrderProviderDescriptor["order"]>().toEqualTypeOf<
+      (ids: ReadonlyArray<number>, signal: AbortSignal) => Promise<ReadonlyArray<number>>
+    >();
+    expectTypeOf<OrderProviderDescriptor["label"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<OrderProviderDescriptor["displayName"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<Api["registerOrderProvider"]>().toEqualTypeOf<
+      (d: OrderProviderDescriptor) => Unsubscribe
+    >();
+    expectTypeOf<Api["getRegisteredOrderProviders"]>().returns.toEqualTypeOf<
+      ReadonlyArray<OrderProviderDescriptor>
+    >();
+    expectTypeOf<Api>().not.toHaveProperty("registerSortOption");
+    // @ts-expect-error an order comes from an order provider or a field
+    expectTypeOf<import("./types").ExternalSortOptionDescriptor>();
+  });
+
+  it("declares the data provider and its field descriptors", () => {
+    expectTypeOf<DataProviderDescriptor["id"]>().toBeString();
+    expectTypeOf<DataProviderDescriptor["displayName"]>().toBeString();
+    expectTypeOf<DataProviderDescriptor["fields"]>().toEqualTypeOf<
+      ReadonlyArray<FieldDescriptor>
+    >();
+    expectTypeOf<DataProviderDescriptor["resolve"]>().toEqualTypeOf<
+      (query: DataQuery, signal: AbortSignal) => Promise<DataEnvelope>
+    >();
+    expectTypeOf<NonNullable<DataProviderDescriptor["subscribe"]>>().toEqualTypeOf<
+      (onChange: (change: DataChange) => void) => Unsubscribe
+    >();
+    expectTypeOf<DataChange>().toEqualTypeOf<{
+      entities?: ReadonlyArray<string>;
+      fields?: ReadonlyArray<string>;
+    }>();
+    expectTypeOf<DataProviderDescriptor["aliases"]>().toEqualTypeOf<
+      ReadonlyArray<FilterAlias | SortAlias | RuleAlias> | undefined
+    >();
+
+    expectTypeOf<FieldDescriptor["type"]>().toEqualTypeOf<FieldType>();
+    expectTypeOf<FieldDescriptor["scope"]>().toEqualTypeOf<"game" | "device">();
+    expectTypeOf<FieldDescriptor["uses"]>().toEqualTypeOf<
+      ReadonlyArray<"filter" | "sort" | "widget">
+    >();
+    expectTypeOf<FieldDescriptor["maxAge"]>().toEqualTypeOf<number | undefined>();
+    expectTypeOf<FieldDescriptor["dependsOnAccount"]>().toBeBoolean();
+    expectTypeOf<NonNullable<FieldDescriptor["renderEditor"]>>().parameter(0).toEqualTypeOf<{
+      condition: PublicFieldCondition;
+      onChange: (next: PublicFieldCondition) => void;
+    }>();
+  });
+
+  it("asks each field type for what it needs", () => {
+    type Named = { id: string; displayName: string; dependsOnAccount: false };
+    type Field<T> = Named & { scope: "game"; uses: ["filter"] } & T;
+    for (const type of ["boolean", "percentage", "string", "date", "datetime", "set"] as const) {
+      expectTypeOf<Field<{ type: typeof type }>>().toExtend<FieldDescriptor>();
+    }
+    expectTypeOf<Field<{ type: "number" }>>().toExtend<FieldDescriptor>();
+    expectTypeOf<Field<{ type: "number"; unit: "fps" }>>().toExtend<FieldDescriptor>();
+    expectTypeOf<Field<{ type: "enum"; values: ["a"] }>>().toExtend<FieldDescriptor>();
+    expectTypeOf<Field<{ type: "duration"; unit: "hours" }>>().toExtend<FieldDescriptor>();
+    expectTypeOf<Field<{ type: "set"; values: ["a"] }>>().toExtend<FieldDescriptor>();
+    expectTypeOf<
+      Named & { scope: "device"; uses: ["sort", "widget"]; type: "string"; maxAge: 60 }
+    >().toExtend<FieldDescriptor>();
+
+    expectTypeOf<Field<{ type: "enum" }>>().not.toExtend<FieldDescriptor>();
+    expectTypeOf<Field<{ type: "duration" }>>().not.toExtend<FieldDescriptor>();
+    expectTypeOf<Field<{ type: "duration"; unit: "days" }>>().not.toExtend<FieldDescriptor>();
+    expectTypeOf<
+      Named & { scope: "session"; uses: ["filter"]; type: "string" }
+    >().not.toExtend<FieldDescriptor>();
+    expectTypeOf<
+      Named & { scope: "game"; uses: ["show"]; type: "string" }
+    >().not.toExtend<FieldDescriptor>();
+    expectTypeOf<{
+      id: string;
+      displayName: string;
+      scope: "game";
+      uses: ["filter"];
+      type: "string";
+    }>().not.toExtend<FieldDescriptor>();
+  });
+
+  it("declares the query and the envelope, with known falsy values", () => {
+    expectTypeOf<DataQuery>().toEqualTypeOf<{
+      scope: "game" | "device";
+      entities: ReadonlyArray<string>;
+      fields: ReadonlyArray<string>;
+      account: unknown;
+      revision: number;
+    }>();
+    for (const value of [false, 0, "", []] as const) {
+      expectTypeOf<{ known: true; value: typeof value }>().toExtend<DataCell>();
+    }
+    expectTypeOf<{ known: false }>().toExtend<DataCell>();
+    expectTypeOf<{ known: false; value: 1 }>().not.toExtend<DataCell>();
+    expectTypeOf<{ known: true }>().not.toExtend<DataCell>();
+    expectTypeOf<DataEnvelope["cells"]>().toEqualTypeOf<
+      Readonly<Record<string, Readonly<Record<string, DataCell>>>>
+    >();
+    expectTypeOf<DataEnvelope["complete"]>().toBeBoolean();
+    expectTypeOf<DataEnvelope["offline"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<{ cells: Record<string, never>; offline: true }>().not.toExtend<DataEnvelope>();
+  });
+
+  it("offers the data members", () => {
+    expectTypeOf<Api["registerDataProvider"]>().toEqualTypeOf<
+      (d: DataProviderDescriptor) => Unsubscribe
+    >();
+    expectTypeOf<Api["getRegisteredDataProviders"]>().returns.toEqualTypeOf<
+      ReadonlyArray<DataProviderDescriptor>
+    >();
+    expectTypeOf<Api>().not.toHaveProperty("registerMetadataProvider");
+  });
+
+  it("reads a stored filter type through a definition of data, never a call", () => {
+    type On<C> = { filterType: string; condition: C };
+    const field = { field: "acme.minutes", operator: "greaterThanOrEqual" } as const;
+    expectTypeOf<On<typeof field & { value: 30 }>>().toExtend<FilterAlias>();
+    expectTypeOf<
+      On<typeof field & { value: { option: "hours"; default: 1; times: 60 }; unknownAs: 0 }>
+    >().toExtend<FilterAlias>();
+    expectTypeOf<
+      On<{
+        field: "acme.state";
+        operator: "equals";
+        value: { option: "state"; map: { "1": true; "0": false } };
+        ifUnknown: false;
+      }>
+    >().toExtend<FilterAlias>();
+    expectTypeOf<
+      On<{ field: "acme.seen"; operator: "greaterThan"; value: { secondsAgo: { option: "days" } } }>
+    >().toExtend<FilterAlias>();
+    expectTypeOf<
+      On<{ field: "acme.tags"; operator: "hasAnyOf"; value: { option: "tags" }; matchMarks: false }>
+    >().toExtend<FilterAlias>();
+    expectTypeOf<
+      On<{ match: "all"; conditions: [typeof field & { value: 1 }]; negate: true }>
+    >().toExtend<FilterAlias>();
+    expectTypeOf<
+      On<{ match: "any"; conditions: { option: "conditions" } }>
+    >().toExtend<FilterAlias>();
+    expectTypeOf<
+      On<{
+        match: "weighted";
+        conditions: { option: "conditions" };
+        weights: { option: "weights" };
+        threshold: { option: "threshold"; default: 1 };
+      }>
+    >().toExtend<FilterAlias>();
+    expectTypeOf<
+      On<{
+        match: "weighted";
+        conditions: { option: "friends"; each: { field: "acme.owners"; operator: "has" } };
+        threshold: 2;
+      }>
+    >().toExtend<FilterAlias>();
+    expectTypeOf<
+      On<{
+        option: "mode";
+        cases: { only: typeof field & { value: 1 } };
+        ifMissing: typeof field & { value: 2 };
+        ifEmpty: { match: "all"; conditions: [] };
+        otherwise: { match: "any"; conditions: [] };
+      }>
+    >().toExtend<FilterAlias>();
+    expectTypeOf<FilterAlias["joined"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<On<typeof field & { value: () => number }>>().not.toExtend<FilterAlias>();
+    expectTypeOf<On<() => boolean>>().not.toExtend<FilterAlias>();
+    expectTypeOf<
+      Extract<AliasCondition, { field: string }>["operator"]
+    >().toEqualTypeOf<FieldOperator>();
+  });
+
+  it("reads a stored rule through a definition on the clock and the device, with its evidence", () => {
+    expectTypeOf<{
+      ruleKind: "acme.evening";
+      condition: {
+        clock: "hour";
+        operator: "within";
+        value: [{ option: "start"; default: 18 }, { option: "end"; default: 23 }];
+      };
+    }>().toExtend<RuleAlias>();
+    expectTypeOf<{
+      ruleKind: "acme.docked";
+      condition: { field: "acme.docked"; operator: "equals"; value: true; ifUnknown: true };
+      evidence: { field: "acme.docked"; operator: "isKnown" };
+    }>().toExtend<RuleAlias>();
+    expectTypeOf<{
+      ruleKind: "acme.holidays";
+      condition: {
+        match: "any";
+        conditions: {
+          option: "ranges";
+          each: {
+            clock: "day";
+            operator: "within";
+            value: [{ member: "start" }, { member: "end" }];
+          };
+        };
+      };
+    }>().toExtend<RuleAlias>();
+    expectTypeOf<{
+      ruleKind: "acme.x";
+      condition: { clock: "year"; operator: "isAnyOf" };
+    }>().not.toExtend<RuleAlias>();
+    expectTypeOf<{ ruleKind: "acme.x"; matches: () => boolean }>().not.toExtend<RuleAlias>();
+    expectTypeOf<
+      NonNullable<SmartShelfSourceDescriptor["defaultWindows"]>[number]
+    >().toEqualTypeOf<{
+      start: number;
+      end: number;
+      days?: ReadonlyArray<number>;
+    }>();
+  });
+
+  it("orders a sort key by field and condition parts, never a call", () => {
+    expectTypeOf<{
+      sortKey: "acme.length";
+      parts: [
+        { field: "acme.length"; descending: true; unknownAs: 0 },
+        { condition: { field: "acme.done"; operator: "equals"; value: true } },
+        { field: "game.sortName" },
+      ];
+    }>().toExtend<SortAlias>();
+    expectTypeOf<{ compare: (a: number, b: number) => number }>().not.toExtend<AliasSortPart>();
+    expectTypeOf<{
+      id: "acme";
+      displayName: "Acme";
+      fields: [];
+      resolve: (q: DataQuery, s: AbortSignal) => Promise<DataEnvelope>;
+      aliases: [
+        { filterType: "acme.long"; condition: { field: "acme.length"; operator: "isKnown" } },
+        { sortKey: "acme.length"; parts: [{ field: "acme.length" }] },
+      ];
+    }>().toExtend<DataProviderDescriptor>();
   });
 
   it("declares the import and export shapes and their members", () => {
@@ -367,20 +740,27 @@ describe("Deck Shelves public API", () => {
   });
 
   it("declares the settings snapshot, the environment and their members", () => {
-    expectTypeOf<PublicSettingsSnapshot["enabled"]>().toBeBoolean();
-    expectTypeOf<PublicSettingsSnapshot["hideRecents"]>().toBeBoolean();
-    expectTypeOf<PublicSettingsSnapshot["smartShelvesEnabled"]>().toBeBoolean();
-    expectTypeOf<PublicSettingsSnapshot["updateNotifyEnabled"]>().toBeBoolean();
-    expectTypeOf<PublicSettingsSnapshot["integrationsEnabled"]>().toEqualTypeOf<
-      Readonly<Record<string, boolean>>
-    >();
-    expectTypeOf<PublicSettingsSnapshot["featureToggles"]>().toEqualTypeOf<
-      Readonly<Record<string, boolean>>
-    >();
-    expectTypeOf<PublicSettingsSnapshot["activeProfileName"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<PublicSettingsSnapshot>().toEqualTypeOf<{
+      enabled: boolean;
+      hideRecents: boolean;
+      recentsReplaceSource: boolean;
+      hideHomeTabs: boolean;
+      shelfHeroBackground: boolean;
+      globalHeroEnabled: boolean;
+      globalFullPageShelf: boolean;
+      smartShelvesEnabled: boolean;
+      unifiedListEnabled: boolean;
+      lightModeEnabled: boolean;
+      onlineFeaturesEnabled: boolean;
+      updateNotifyEnabled: boolean;
+      integrationsEnabled: Readonly<Record<string, boolean>>;
+      featureToggles: Readonly<Record<string, boolean>>;
+      activeProfileName: string | null;
+    }>();
     expectTypeOf<EnvironmentInfo>().toEqualTypeOf<{
       pluginVersion: string;
       apiVersion: number;
+      contractVersion: string;
       locale: string;
       isGamepadUi: boolean;
       os?: string;
@@ -431,7 +811,7 @@ describe("Deck Shelves public API", () => {
     >();
   });
 
-  it("declares the six provider descriptors and their members", () => {
+  it("declares the five provider descriptors and their members", () => {
     expectTypeOf<ContextProviderDescriptor["subscribe"]>().toEqualTypeOf<
       (cb: (value: unknown) => void) => () => void
     >();
@@ -449,10 +829,6 @@ describe("Deck Shelves public API", () => {
       cardHeight: number;
       featured: boolean;
     }>();
-    expectTypeOf<MetadataProviderDescriptor["fields"]>().toEqualTypeOf<ReadonlyArray<string>>();
-    expectTypeOf<MetadataProviderDescriptor["resolve"]>().returns.toEqualTypeOf<
-      Promise<Record<number, Record<string, unknown>>>
-    >();
     expectTypeOf<StatisticsEntry>().toEqualTypeOf<{
       id: string;
       label: string;
@@ -483,9 +859,6 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<Api["registerShelfRenderer"]>().toEqualTypeOf<
       (d: ShelfRendererDescriptor) => Unsubscribe
     >();
-    expectTypeOf<Api["registerMetadataProvider"]>().toEqualTypeOf<
-      (d: MetadataProviderDescriptor) => Unsubscribe
-    >();
     expectTypeOf<Api["registerStatisticsProvider"]>().toEqualTypeOf<
       (d: StatisticsProviderDescriptor) => Unsubscribe
     >();
@@ -501,15 +874,14 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<Api["getRegisteredShelfRenderers"]>().returns.toEqualTypeOf<
       ReadonlyArray<ShelfRendererDescriptor>
     >();
-    expectTypeOf<Api["getRegisteredMetadataProviders"]>().returns.toEqualTypeOf<
-      ReadonlyArray<MetadataProviderDescriptor>
-    >();
     expectTypeOf<Api["getRegisteredStatisticsProviders"]>().returns.toEqualTypeOf<
       ReadonlyArray<StatisticsProviderDescriptor>
     >();
     expectTypeOf<Api["getRegisteredRecommendationProviders"]>().returns.toEqualTypeOf<
       ReadonlyArray<RecommendationProviderDescriptor>
     >();
+    // @ts-expect-error game data comes from data providers
+    expectTypeOf<import("./types").MetadataProviderDescriptor>();
   });
 
   it("offers the translations member", () => {
@@ -518,7 +890,7 @@ describe("Deck Shelves public API", () => {
     >();
   });
 
-  it("composes the contract from fourteen member groups, version 5", () => {
+  it("composes the contract from fifteen member groups, major 5", () => {
     expectTypeOf<Api["version"]>().toEqualTypeOf<5>();
     expectTypeOf<Api>().toExtend<ShelvesApi>();
     expectTypeOf<Api>().toExtend<FiltersApi>();
@@ -534,11 +906,15 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<Api>().toExtend<SideMenuApi>();
     expectTypeOf<Api>().toExtend<ProvidersApi>();
     expectTypeOf<Api>().toExtend<I18nApi>();
+    expectTypeOf<Api>().toExtend<DataApi>();
+    // @ts-expect-error the groups stay internal
+    expectTypeOf<import("./types").ShelvesApi>();
   });
 
-  it("declares the integration and the runtime global", () => {
+  it("declares the integration with its range and the global with its version text", () => {
     expectTypeOf<DeckShelvesIntegration["name"]>().toBeString();
     expectTypeOf<DeckShelvesIntegration["version"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<DeckShelvesIntegration["apiRange"]>().toEqualTypeOf<string | undefined>();
     expectTypeOf<DeckShelvesIntegration["onMount"]>().toEqualTypeOf<
       (api: DeckShelvesPublicAPI) => void | Promise<void>
     >();
@@ -546,6 +922,7 @@ describe("Deck Shelves public API", () => {
       (() => void | Promise<void>) | undefined
     >();
     expectTypeOf<DeckShelvesGlobal["version"]>().toBeNumber();
+    expectTypeOf<DeckShelvesGlobal["contractVersion"]>().toBeString();
     expectTypeOf<DeckShelvesGlobal["api"]>().toEqualTypeOf<DeckShelvesPublicAPI>();
     expectTypeOf<DeckShelvesGlobal["register"]>().toEqualTypeOf<
       (integration: DeckShelvesIntegration) => Unsubscribe
@@ -555,14 +932,14 @@ describe("Deck Shelves public API", () => {
   it("keeps rendered content, icons and editor output opaque", () => {
     expectTypeOf<SideMenuEntry["icon"]>().toBeUnknown();
     expectTypeOf<ExternalImportTypeDescriptor["icon"]>().toBeUnknown();
+    expectTypeOf<ExportHandlerDescriptor["icon"]>().toBeUnknown();
     expectTypeOf<WidgetProviderDescriptor["render"]>().returns.toBeUnknown();
     expectTypeOf<NonNullable<WidgetProviderDescriptor["skeleton"]>>().returns.toBeUnknown();
     expectTypeOf<ShelfRendererDescriptor["layout"]>().returns.toBeUnknown();
-    expectTypeOf<NonNullable<ExternalFilterTypeDescriptor["renderEditor"]>>().returns.toBeUnknown();
+    expectTypeOf<NonNullable<FieldDescriptor["renderEditor"]>>().returns.toBeUnknown();
     expectTypeOf<ContextProviderDescriptor["snapshot"]>().returns.toBeUnknown();
-    expectTypeOf<MetadataProviderDescriptor["resolve"]>()
-      .parameter(1)
-      .toEqualTypeOf<AbortSignal | undefined>();
+    expectTypeOf<DataQuery["account"]>().toBeUnknown();
+    expectTypeOf<DataProviderDescriptor["resolve"]>().parameter(1).toEqualTypeOf<AbortSignal>();
   });
 
   it("declares the client's error report and options on all three calls", () => {
@@ -588,21 +965,36 @@ describe("Deck Shelves public API", () => {
     type Version = string | number | undefined;
     expectTypeOf<ExternalShelfSourceDescriptor["version"]>().toEqualTypeOf<Version>();
     expectTypeOf<SmartShelfSourceDescriptor["version"]>().toEqualTypeOf<Version>();
-    expectTypeOf<ExternalFilterTypeDescriptor["version"]>().toEqualTypeOf<Version>();
+    expectTypeOf<ContextAwareShelfSourceDescriptor["version"]>().toEqualTypeOf<Version>();
     expectTypeOf<ExternalSavedFilterDescriptor["version"]>().toEqualTypeOf<Version>();
-    expectTypeOf<ExternalSortOptionDescriptor["version"]>().toEqualTypeOf<Version>();
+    expectTypeOf<OrderProviderDescriptor["version"]>().toEqualTypeOf<Version>();
+    expectTypeOf<DataProviderDescriptor["version"]>().toEqualTypeOf<Version>();
     expectTypeOf<ExternalImportTypeDescriptor["version"]>().toEqualTypeOf<Version>();
     expectTypeOf<ExportHandlerDescriptor["version"]>().toEqualTypeOf<Version>();
     expectTypeOf<ImportHandlerDescriptor["version"]>().toEqualTypeOf<Version>();
     expectTypeOf<SearchProviderDescriptor["version"]>().toEqualTypeOf<Version>();
     expectTypeOf<SideMenuProviderDescriptor["version"]>().toEqualTypeOf<Version>();
-    expectTypeOf<MetadataProviderDescriptor["version"]>().toEqualTypeOf<Version>();
+    expectTypeOf<ContextProviderDescriptor["version"]>().toEqualTypeOf<Version>();
+    expectTypeOf<WidgetProviderDescriptor["version"]>().toEqualTypeOf<Version>();
+    expectTypeOf<ShelfRendererDescriptor["version"]>().toEqualTypeOf<Version>();
+    expectTypeOf<StatisticsProviderDescriptor["version"]>().toEqualTypeOf<Version>();
+    expectTypeOf<RecommendationProviderDescriptor["version"]>().toEqualTypeOf<Version>();
     expectTypeOf<DeckShelvesIntegration["version"]>().toEqualTypeOf<string | undefined>();
     expectTypeOf<Extract<PublicShelfSource, { type: "smart" }>["smartParams"]>().toEqualTypeOf<
+      Record<string, number> | undefined
+    >();
+    expectTypeOf<PublicSmartShelf["smartParams"]>().toEqualTypeOf<
       Record<string, number> | undefined
     >();
     expectTypeOf<PublicSavedSmartFilter["smartParams"]>().toEqualTypeOf<
       Record<string, number> | undefined
     >();
+  });
+
+  it("gives both kinds of shelf an optional sort and reverse in the same form", () => {
+    for (const shelf of [{} as PublicShelf, {} as PublicSmartShelf]) {
+      expectTypeOf(shelf.sort).toEqualTypeOf<string | string[] | undefined>();
+      expectTypeOf(shelf.sortReverse).toEqualTypeOf<boolean | boolean[] | undefined>();
+    }
   });
 });

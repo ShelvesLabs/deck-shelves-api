@@ -5,6 +5,7 @@ import { getApi, isReady, onReady, onTeardown, register } from "./client";
 const PENDING_KEY = Symbol.for("deck-shelves/pending");
 const READY = "deck-shelves:ready";
 const TEARDOWN = "deck-shelves:teardown";
+const RANGE = ">=5.0.0 <6.0.0";
 
 type Entry = { integration: unknown; unsub?: () => void; canceled?: boolean };
 
@@ -21,6 +22,7 @@ function installDeckShelves(register: DeckShelvesGlobal["register"]): DeckShelve
   const api = {} as DeckShelvesPublicAPI;
   (globalThis as unknown as { deckShelves: DeckShelvesGlobal }).deckShelves = {
     version: 5,
+    contractVersion: "5.0.0",
     api,
     register,
   };
@@ -45,7 +47,15 @@ function throwing(value: unknown) {
   };
 }
 
+// A fresh client module whose package version is `version`.
+async function clientBuiltWith(version: string) {
+  vi.resetModules();
+  vi.doMock("./version", () => ({ CONTRACT_VERSION: version }));
+  return import("./client");
+}
+
 afterEach(() => {
+  vi.doUnmock("./version");
   clearState();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -57,7 +67,7 @@ describe("Deck Shelves API registration", () => {
     const dsRegister = vi.fn(() => unsub);
     installDeckShelves(dsRegister);
 
-    const integration = { name: "p", onMount() {} };
+    const integration = { name: "p", apiRange: RANGE, onMount() {} };
     const off = register(integration);
     expect(dsRegister).toHaveBeenCalledWith(integration);
     expect(queue()).toBeUndefined();
@@ -67,7 +77,7 @@ describe("Deck Shelves API registration", () => {
   });
 
   it("queues the integration when the plugin is not loaded", () => {
-    const integration = { name: "later", onMount() {} };
+    const integration = { name: "later", apiRange: RANGE, onMount() {} };
     const off = register(integration);
 
     expect(queue()).toHaveLength(1);
@@ -89,7 +99,7 @@ describe("Deck Shelves API registration", () => {
   it("registers a queued entry once on ready; cancel calls live unsubscribe", () => {
     const unsub = vi.fn();
     const dsRegister = vi.fn(() => unsub);
-    const integration = { name: "ready-path", onMount() {} };
+    const integration = { name: "ready-path", apiRange: RANGE, onMount() {} };
 
     const off = register(integration);
     installDeckShelves(dsRegister);
@@ -107,7 +117,7 @@ describe("Deck Shelves API registration", () => {
     installDeckShelves(dsRegister);
     dispatch(READY);
 
-    const integration = { name: "late-module", onMount() {} };
+    const integration = { name: "late-module", apiRange: RANGE, onMount() {} };
     const off = register(integration);
     expect(dsRegister).toHaveBeenCalledOnce();
     expect(dsRegister).toHaveBeenCalledWith(integration);
@@ -401,13 +411,13 @@ describe("Deck Shelves API registration", () => {
     const unsub = vi.fn();
     const dsRegister = vi.fn(() => unsub);
 
-    const queued = { name: "queued", onMount() {} };
+    const queued = { name: "queued", apiRange: RANGE, onMount() {} };
     const offQueued = register(queued, { onError });
     expect(Object.keys(queue()?.[0] ?? {})).toEqual(["integration"]);
     installDeckShelves(dsRegister);
     dispatch(READY);
 
-    const direct = { name: "direct", onMount() {} };
+    const direct = { name: "direct", apiRange: RANGE, onMount() {} };
     const offDirect = register(direct, { onError });
     expect(dsRegister.mock.calls).toEqual([[queued], [direct]]);
 
@@ -433,5 +443,92 @@ describe("Deck Shelves API registration", () => {
     expect(() => offBusy()).not.toThrow();
     expect(onError).toHaveBeenCalledTimes(2);
     expect(queue()).toHaveLength(0);
+  });
+
+  it("hands its own range on every path to an integration without one", async () => {
+    const client = await clientBuiltWith("5.2.0");
+    const received: DeckShelvesIntegration[] = [];
+    const record = (integration: DeckShelvesIntegration) => {
+      received.push(integration);
+      return () => {};
+    };
+    const direct = { name: "direct", onMount() {} };
+    const onReadyPath = { name: "ready", onMount() {} };
+    const drained = { name: "drained", onMount() {} };
+
+    installDeckShelves(record);
+    client.register(direct);
+    clearState();
+    client.register(onReadyPath);
+    installDeckShelves(record);
+    dispatch(READY);
+    clearState();
+    client.register(drained);
+    installDeckShelves(record);
+    drain();
+
+    expect(received.map((integration) => integration.apiRange)).toEqual([
+      ">=5.2.0 <6.0.0",
+      ">=5.2.0 <6.0.0",
+      ">=5.2.0 <6.0.0",
+    ]);
+    expect(received.map((integration) => integration.name)).toEqual(["direct", "ready", "drained"]);
+    for (const caller of [direct, onReadyPath, drained]) expect("apiRange" in caller).toBe(false);
+  });
+
+  it("hands an integration with a range of its own as it is", async () => {
+    const client = await clientBuiltWith("5.2.0");
+    const dsRegister = vi.fn((_: DeckShelvesIntegration) => () => {});
+    const ranged = { name: "ranged", apiRange: ">=5.1.0 <6.0.0", onMount() {} };
+    const malformed = { name: "malformed", apiRange: "^5.0.0", onMount() {} };
+
+    client.register(malformed);
+    installDeckShelves(dsRegister);
+    dispatch(READY);
+    client.register(ranged);
+
+    expect(dsRegister.mock.calls).toEqual([[malformed], [ranged]]);
+    expect(dsRegister.mock.calls[0]?.[0]).toBe(malformed);
+    expect(dsRegister.mock.calls[1]?.[0]).toBe(ranged);
+  });
+
+  it("names a pre-release in its own range", async () => {
+    const client = await clientBuiltWith("5.0.0-beta.2");
+    const dsRegister = vi.fn((_: DeckShelvesIntegration) => () => {});
+    installDeckShelves(dsRegister);
+    client.register({ name: "early", onMount() {} });
+    expect(dsRegister.mock.calls[0]?.[0].apiRange).toBe(">=5.0.0-beta.2 <6.0.0");
+  });
+
+  it("hands the same derived object each time one object registers", async () => {
+    const client = await clientBuiltWith("5.0.0");
+    const registered = new Set<DeckShelvesIntegration>();
+    const register = (integration: DeckShelvesIntegration) => {
+      registered.add(integration);
+      return () => {};
+    };
+    class Integration {
+      name = "class";
+      mounted = 0;
+      onMount() {
+        this.mounted++;
+      }
+    }
+    const integration = new Integration();
+
+    installDeckShelves(register);
+    client.register(integration);
+    client.register(integration);
+    clearState();
+    client.register(integration);
+    installDeckShelves(register);
+    drain();
+
+    expect(registered.size).toBe(1);
+    const [handed] = registered;
+    expect(handed).not.toBe(integration);
+    expect(typeof handed?.onMount).toBe("function");
+    expect(handed?.apiRange).toBe(">=5.0.0 <6.0.0");
+    expect(Object.keys(integration)).toEqual(["name", "mounted"]);
   });
 });

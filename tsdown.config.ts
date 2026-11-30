@@ -1,10 +1,12 @@
 import { defineConfig } from "tsdown";
+import pkg from "./package.json" with { type: "json" };
 
 export default defineConfig({
   entry: ["src/index.ts"],
   format: ["esm", "cjs"],
   platform: "neutral",
   target: "es2020",
+  define: { __PACKAGE_VERSION__: JSON.stringify(pkg.version) },
   // Declarations through the TypeScript 6 API (the `typescript` alias); TS 7 only typechecks.
   dts: { generator: "tsc" },
   clean: true,
