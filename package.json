@@ -30,10 +30,10 @@
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --project unit",
     "format": "biome check --write",
-    "check": "biome check && tsc --noEmit && vitest run",
-    "check:pack": "publint && attw --pack ."
+    "check": "biome check && tsc --noEmit && vitest run --project unit",
+    "check:pack": "publint && attw --pack . && vitest run --project package"
   },
   "keywords": [
     "deck-shelves",

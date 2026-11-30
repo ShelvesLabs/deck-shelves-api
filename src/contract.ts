@@ -1,8 +1,9 @@
-// The public API composed from one member group per feature, the integration, the runtime
+// The public API composed from one member group per concern, the integration, the runtime
 // global and the client's error types.
 
 import type { AssetsApi } from "./assets";
 import type { CatalogsApi } from "./catalogs";
+import type { DataApi } from "./data";
 import type { FiltersApi } from "./filters";
 import type { FocusApi } from "./focus";
 import type { I18nApi } from "./i18n";
@@ -31,27 +32,37 @@ export interface DeckShelvesPublicAPI
     SearchApi,
     SideMenuApi,
     ProvidersApi,
-    I18nApi {
-  /** Contract version, equal to the package's major version. Only a breaking
-   *  change bumps it; consumers feature-detect members added within it. */
+    I18nApi,
+    DataApi {
+  /** The contract's major, equal to the package's. Within an accepted range, feature-detect the
+   *  members newer than its lower bound. */
   readonly version: 5;
 }
 
 export interface DeckShelvesIntegration {
-  /** Names the integration in diagnostics and on hot reload. */
+  /** Names the integration in diagnostics; one name stands at a time. */
   name: string;
-  /** Semver, shown in diagnostics only. */
+  /** Shown in diagnostics only. */
   version?: string;
-  /** Called once the integration is registered, with the live API. */
+  /** The contract versions the integration works with, such as ">=5.0.0 <6.0.0": comparators
+   *  `>=`, `>`, `<=`, `<` or `=` with full versions, joined by spaces, and sets joined by `||`.
+   *  Deck Shelves mounts it only when its contract version is in range. `register` fills in its
+   *  own when this is left out. */
+  apiRange?: string;
+  /** Called each time Deck Shelves starts with the integration accepted, with an API that
+   *  belongs to this mount. If it throws or rejects, what it registered is released. */
   onMount(api: DeckShelvesPublicAPI): void | Promise<void>;
-  /** Called on unload or unregister; drop cached API references here. A returned promise holds
-   *  the next install until it settles. */
+  /** Called when the mount ends, on cancel or when Deck Shelves unloads; everything registered
+   *  through the mount's API is released after it, and that API does nothing from then on. */
   onUnmount?(): void | Promise<void>;
 }
 
-/** The runtime global `window.deckShelves` the plugin installs. */
+/** The runtime global `deckShelves` that Deck Shelves installs. */
 export interface DeckShelvesGlobal {
+  /** The contract's major. */
   readonly version: number;
+  /** The contract's version, such as "5.0.0". */
+  readonly contractVersion: string;
   readonly api: DeckShelvesPublicAPI;
   register(integration: DeckShelvesIntegration): Unsubscribe;
 }

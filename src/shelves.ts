@@ -3,7 +3,9 @@
 import type { Unsubscribe } from "./common";
 import type { PublicCondition } from "./filters";
 
-/** A shelf, as plain data. */
+/** A shelf, as plain data. A sort key is an official key (`source_order` keeps the source's own
+ *  order), the id of a field offered for sorts, or an order provider's id; each reverse flag turns
+ *  its key descending. */
 export interface PublicShelf {
   id: string;
   title: string;
@@ -12,8 +14,20 @@ export interface PublicShelf {
   source: PublicShelfSource;
   limit?: number;
   sort?: string | string[];
+  sortReverse?: boolean | boolean[];
 }
 
+type CompositeEntry = PublicShelfSource & {
+  /** Picks this source's apps under any shelf sort; without it the source follows the shelf's. */
+  sort?: string | string[];
+  sortReverse?: boolean | boolean[];
+  /** How many of this source's first apps it gives, from 1. */
+  limit?: number;
+  /** Under a manual sort, the apps placed first. */
+  manualOrder?: number[];
+};
+
+/** Where a shelf's apps come from. */
 export type PublicShelfSource =
   | { type: "collection"; collectionId: string }
   | { type: "tab"; tab: string }
@@ -22,7 +36,13 @@ export type PublicShelfSource =
   | { type: "smart"; mode: string; smartParams?: Record<string, number> }
   | { type: "wishlist" }
   | { type: "store" }
-  | { type: "composite"; combine: "union" | "intersection"; sources: PublicShelfSource[] };
+  | {
+      type: "composite";
+      combine: "union" | "intersection";
+      sources: CompositeEntry[];
+      /** Applied to the joined set. */
+      postFilter?: PublicCondition;
+    };
 
 export interface PublicSmartShelf {
   id: string;
@@ -32,9 +52,11 @@ export interface PublicSmartShelf {
   hidden: boolean;
   limit?: number;
   sort?: string | string[];
+  sortReverse?: boolean | boolean[];
   smartParams?: Record<string, number>;
 }
 
+/** A shelf source a plugin offers: `resolve` returns up to `limit` app ids. */
 export interface ExternalShelfSourceDescriptor {
   id: string;
   label?: string;
@@ -43,6 +65,7 @@ export interface ExternalShelfSourceDescriptor {
   resolve(limit: number): Promise<number[]> | number[];
 }
 
+/** A smart shelf mode a plugin offers, with numeric parameters the user tunes. */
 export interface SmartShelfSourceDescriptor {
   id: string;
   label?: string;
@@ -52,8 +75,16 @@ export interface SmartShelfSourceDescriptor {
   paramMeta?: Readonly<
     Record<string, { label: string; min: number; max: number; step: number; unit?: string }>
   >;
-  resolve(limit: number, params?: Readonly<Record<string, number>>): number[] | Promise<number[]>;
+  /** `context` holds the focused app and the shelf's id; in a smart shelf of several modes, the
+   *  id is `<shelf id>:<mode>`, so a recipe that rotates or cools down keeps that per shelf. */
+  resolve(
+    limit: number,
+    params?: Readonly<Record<string, number>>,
+    context?: ShelfResolveContext,
+  ): number[] | Promise<number[]>;
   defaultParams?: Readonly<Record<string, number>>;
+  /** The hours its smart shelves show at when they set none, as smart shelves store them. */
+  defaultWindows?: ReadonlyArray<{ start: number; end: number; days?: ReadonlyArray<number> }>;
 }
 
 /** Deck Shelves' UI state handed to a context-aware source's `resolve()`, as plain data that
@@ -66,7 +97,7 @@ export interface ShelfResolveContext {
 }
 
 /** A shelf source whose `resolve()` also gets the {@link ShelfResolveContext} and an
- *  `AbortSignal`, for results that follow the focus. Deck Shelves watches the context and
+ *  `AbortSignal`, for results that follow the focus. Deck Shelves follows the context and
  *  invalidates, debounces and cancels the calls. It has its own registry, apart from
  *  `registerShelfSource`. */
 export interface ContextAwareShelfSourceDescriptor extends ExternalShelfSourceDescriptor {

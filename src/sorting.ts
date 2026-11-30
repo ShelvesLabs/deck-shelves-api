@@ -1,16 +1,19 @@
-// Sort options.
+// Order providers.
 
-import type { PublicAppMeta, Unsubscribe } from "./common";
+import type { Unsubscribe } from "./common";
 
-export interface ExternalSortOptionDescriptor {
+/** Puts a shelf's apps in an order of its own, named as a sort key by its id. */
+export interface OrderProviderDescriptor {
   id: string;
   label?: string;
   displayName?: string;
   version?: string | number;
-  sort(ids: number[] | ReadonlyArray<number>, apps: ReadonlyArray<PublicAppMeta>): number[];
+  /** The candidates in the provider's order; ids it leaves out sort after the others. `signal`
+   *  aborts when a newer request supersedes this one. */
+  order(ids: ReadonlyArray<number>, signal: AbortSignal): Promise<ReadonlyArray<number>>;
 }
 
 export interface SortingApi {
-  registerSortOption(d: ExternalSortOptionDescriptor): Unsubscribe;
-  getRegisteredSortOptions(): ReadonlyArray<ExternalSortOptionDescriptor>;
+  registerOrderProvider(d: OrderProviderDescriptor): Unsubscribe;
+  getRegisteredOrderProviders(): ReadonlyArray<OrderProviderDescriptor>;
 }
