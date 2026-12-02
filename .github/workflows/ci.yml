@@ -10,8 +10,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# In a private repository the jobs run on pull requests only; pushes run them once it is public.
 jobs:
   node:
+    if: github.event_name != 'push' || github.event.repository.visibility == 'public'
     uses: shelveslabs/.github/.github/workflows/node-package.yml@main
     with:
       node-versions: '["26"]'
@@ -22,7 +28,7 @@ jobs:
   validate:
     name: ci / validate
     needs: node
-    if: always()
+    if: always() && (github.event_name != 'push' || github.event.repository.visibility == 'public')
     runs-on: ubuntu-latest
     steps:
       - env:
@@ -31,4 +37,5 @@ jobs:
 
   # Required status check: `compliance / validate`.
   compliance:
+    if: github.event_name != 'push' || github.event.repository.visibility == 'public'
     uses: shelveslabs/.github/.github/workflows/compliance.yml@main
