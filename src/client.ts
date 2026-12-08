@@ -96,6 +96,33 @@ function report(
   } catch {}
 }
 
+// Registers a queued entry once Deck Shelves is ready, unless it was canceled or already drained.
+function registerQueued(entry: PendingEntry, options?: DeckShelvesClientOptions): void {
+  if (entry.canceled || entry.unsub) return;
+  const ready = getDeckShelves();
+  if (!ready || typeof ready.register !== "function") return;
+  try {
+    entry.unsub = ready.register(entry.integration);
+  } catch (error) {
+    report(options, "register-failed", error);
+  }
+}
+
+function cancelQueued(
+  entry: PendingEntry,
+  queue: PendingEntry[],
+  options?: DeckShelvesClientOptions,
+): void {
+  entry.canceled = true;
+  try {
+    entry.unsub?.();
+  } catch (error) {
+    report(options, "unregister-failed", error);
+  }
+  const idx = queue.indexOf(entry);
+  if (idx >= 0) queue.splice(idx, 1);
+}
+
 /** Registers an integration now or once Deck Shelves loads; returns its cancel. Without an
  *  `apiRange`, Deck Shelves gets an object derived from it with this package's range. Queued-path
  *  errors go to `onError`; direct-path ones are thrown. */
@@ -115,26 +142,11 @@ export function register(
   // registration made after the install but before the drain ran.
   const stopListening = listen(READY_EVENT, () => {
     stopListening();
-    if (entry.canceled || entry.unsub) return;
-    const ready = getDeckShelves();
-    if (ready && typeof ready.register === "function") {
-      try {
-        entry.unsub = ready.register(entry.integration);
-      } catch (error) {
-        report(options, "register-failed", error);
-      }
-    }
+    registerQueued(entry, options);
   });
   return () => {
-    entry.canceled = true;
     stopListening();
-    try {
-      entry.unsub?.();
-    } catch (error) {
-      report(options, "unregister-failed", error);
-    }
-    const idx = queue.indexOf(entry);
-    if (idx >= 0) queue.splice(idx, 1);
+    cancelQueued(entry, queue, options);
   };
 }
 

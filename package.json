@@ -21,6 +21,7 @@
   "files": [
     "dist",
     "README.md",
+    "MIGRATING.md",
     "LICENSE"
   ],
   "sideEffects": false,
