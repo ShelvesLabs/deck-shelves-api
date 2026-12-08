@@ -92,6 +92,43 @@ type Condition<O extends FieldOperator, V> = {
   value: V;
 };
 
+function expectNumericOrdering() {
+  type Numeric = "number" | "percentage" | "duration";
+  for (const operator of [
+    "lessThan",
+    "lessThanOrEqual",
+    "greaterThan",
+    "greaterThanOrEqual",
+  ] as const) {
+    expectTypeOf<Condition<typeof operator, 3>>().toExtend<PublicFieldCondition<Numeric>>();
+  }
+}
+
+function expectDatetimeOrdering() {
+  for (const operator of [
+    "lessThan",
+    "lessThanOrEqual",
+    "greaterThan",
+    "greaterThanOrEqual",
+  ] as const) {
+    expectTypeOf<Condition<typeof operator, 1767225600000>>().toExtend<
+      PublicFieldCondition<"datetime">
+    >();
+  }
+}
+
+function expectDayOperators() {
+  for (const day of ["date", "datetime"] as const) {
+    type Day = typeof day;
+    expectTypeOf<Condition<"before", "2026-01-02">>().toExtend<PublicFieldCondition<Day>>();
+    expectTypeOf<Condition<"after", "2026-01-02">>().toExtend<PublicFieldCondition<Day>>();
+    expectTypeOf<Condition<"between", readonly ["2026-01-01", "2026-01-31"]>>().toExtend<
+      PublicFieldCondition<Day>
+    >();
+    expectTypeOf<Condition<"withinLastDays", 7>>().toExtend<PublicFieldCondition<Day>>();
+  }
+}
+
 describe("Deck Shelves public API", () => {
   it("declares the unsubscribe and no shape of app data", () => {
     expectTypeOf<Unsubscribe>().toEqualTypeOf<() => void>();
@@ -286,14 +323,7 @@ describe("Deck Shelves public API", () => {
     type Numeric = "number" | "percentage" | "duration";
     expectTypeOf<Condition<"equals", true>>().toExtend<PublicFieldCondition<"boolean">>();
     expectTypeOf<Condition<"equals", 3>>().toExtend<PublicFieldCondition<Numeric>>();
-    for (const operator of [
-      "lessThan",
-      "lessThanOrEqual",
-      "greaterThan",
-      "greaterThanOrEqual",
-    ] as const) {
-      expectTypeOf<Condition<typeof operator, 3>>().toExtend<PublicFieldCondition<Numeric>>();
-    }
+    expectNumericOrdering();
     expectTypeOf<Condition<"between", readonly [1, 5]>>().toExtend<PublicFieldCondition<Numeric>>();
     expectTypeOf<Condition<"isAnyOf", readonly [1, 5]>>().toExtend<PublicFieldCondition<Numeric>>();
     expectTypeOf<Condition<"isAnyOf", readonly ["a", "b"]>>().toExtend<
@@ -305,25 +335,8 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<Condition<"isAnyOf", readonly ["ab"]>>().toExtend<
       PublicFieldCondition<"string">
     >();
-    for (const operator of [
-      "lessThan",
-      "lessThanOrEqual",
-      "greaterThan",
-      "greaterThanOrEqual",
-    ] as const) {
-      expectTypeOf<Condition<typeof operator, 1767225600000>>().toExtend<
-        PublicFieldCondition<"datetime">
-      >();
-    }
-    for (const day of ["date", "datetime"] as const) {
-      type Day = typeof day;
-      expectTypeOf<Condition<"before", "2026-01-02">>().toExtend<PublicFieldCondition<Day>>();
-      expectTypeOf<Condition<"after", "2026-01-02">>().toExtend<PublicFieldCondition<Day>>();
-      expectTypeOf<Condition<"between", readonly ["2026-01-01", "2026-01-31"]>>().toExtend<
-        PublicFieldCondition<Day>
-      >();
-      expectTypeOf<Condition<"withinLastDays", 7>>().toExtend<PublicFieldCondition<Day>>();
-    }
+    expectDatetimeOrdering();
+    expectDayOperators();
     expectTypeOf<Condition<"has", "a">>().toExtend<PublicFieldCondition<"set">>();
     expectTypeOf<Condition<"hasAnyOf", readonly ["a"]>>().toExtend<PublicFieldCondition<"set">>();
     expectTypeOf<Condition<"hasAllOf", readonly ["a"]>>().toExtend<PublicFieldCondition<"set">>();

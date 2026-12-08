@@ -82,6 +82,10 @@ The user can then keep a shelf of the games whose `lengths.story` is under 10 ho
 
 The contract is versioned apart from Deck Shelves: an additive change raises its minor, a breaking one its major. An integration states the contract versions it works with in `apiRange`, such as `">=5.0.0 <6.0.0"`, and Deck Shelves mounts it only when its own contract version is in range; one out of range is listed as refused in its diagnostics, with nothing registered. Without an `apiRange`, `register` fills in this package's: from its version up to the next major. Inside the range, feature-detect members newer than its lower bound. `getEnvironment()` gives the running contract's `contractVersion`.
 
+## Migrating from 4.x
+
+Version 4.x is the contract of Deck Shelves 3.4.x and stays on npm. [MIGRATING.md](MIGRATING.md) lists what stays, changes and goes in 5.0, shows how to turn filter types and sort options into aliases over fields, and how one build runs on both lines.
+
 ## Errors
 
 Errors the client catches, so they cannot break the renderer or another plugin, are silent unless you pass `onError`:
