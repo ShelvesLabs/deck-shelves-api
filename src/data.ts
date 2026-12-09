@@ -1,4 +1,4 @@
-// Data providers: typed fields whose values Deck Shelves asks for in batches and filters, sorts
+// Data providers: typed fields whose values Deck Shelves asks for many at a time and filters, sorts
 // and shows on itself.
 
 import type { Unsubscribe } from "./common";
@@ -132,11 +132,7 @@ export interface AliasClockCondition {
   negate?: boolean;
 }
 
-/** All, any or a weighted share of its conditions. Without conditions, `all` passes and `any`
- *  fails. A weighted group passes when the weights of the conditions that pass reach `threshold`
- *  (1 unset); each weight is 1 unset. */
-export interface AliasGroup {
-  match: "all" | "any" | "weighted";
+interface AliasJoin {
   /** The conditions, the stored option that holds stored conditions, or one condition for each
    *  member of a stored list: the member as its value, or the value the template reads from the
    *  member's properties, the member failing when one is missing. */
@@ -144,10 +140,27 @@ export interface AliasGroup {
     | ReadonlyArray<AliasCondition>
     | { option: string }
     | { option: string; each: AliasFieldCondition | AliasClockCondition };
-  weights?: ReadonlyArray<number> | { option: string };
-  threshold?: AliasValue;
   negate?: boolean;
 }
+
+/** All, any, a weighted share or a count of its conditions. Without conditions, `all` passes and
+ *  `any` fails. A weighted group passes when the weights of the conditions that pass reach
+ *  `threshold` (1 unset); each weight is 1 unset. A count group passes when the conditions that
+ *  pass number from `atLeast` to `atMost`, each a whole number; a bound left unset is no bound. */
+export type AliasGroup =
+  | (AliasJoin & { match: "all" | "any" })
+  | (AliasJoin & {
+      match: "weighted";
+      weights?: ReadonlyArray<number> | { option: string };
+      threshold?: AliasValue;
+    })
+  | (AliasJoin & {
+      match: "count";
+      /** The fewest conditions that may pass. */
+      atLeast?: AliasValue;
+      /** The most conditions that may pass. */
+      atMost?: AliasValue;
+    });
 
 /** The condition for the stored option's value, as text; then the one for a missing option, for
  *  an empty text or list, and for any other value. With none that applies, it passes. */
