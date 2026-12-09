@@ -546,6 +546,14 @@ describe("Deck Shelves public API", () => {
     >().toExtend<FilterAlias>();
     expectTypeOf<
       On<{
+        match: "count";
+        conditions: { option: "conditions" };
+        atLeast: { option: "least"; default: 1 };
+        atMost: { option: "most" };
+      }>
+    >().toExtend<FilterAlias>();
+    expectTypeOf<
+      On<{
         option: "mode";
         cases: { only: typeof field & { value: 1 } };
         ifMissing: typeof field & { value: 2 };
@@ -559,6 +567,44 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<
       Extract<AliasCondition, { field: string }>["operator"]
     >().toEqualTypeOf<FieldOperator>();
+  });
+
+  it("declares at least two of three conditions as a group by count", () => {
+    const wellLiked: FilterAlias = {
+      filterType: "acme.well-liked",
+      condition: {
+        match: "count",
+        atLeast: 2,
+        conditions: [
+          { field: "acme.stars", operator: "greaterThanOrEqual", value: 4 },
+          { field: "acme.friendsPlaying", operator: "greaterThan", value: 0 },
+          { field: "acme.finished", operator: "equals", value: true },
+        ],
+      },
+    };
+    expectTypeOf(wellLiked.condition).toExtend<AliasCondition>();
+    expectTypeOf<Extract<AliasCondition, { match: string }>["match"]>().toEqualTypeOf<
+      "all" | "any" | "weighted" | "count"
+    >();
+    expectTypeOf<{
+      filterType: "acme.x";
+      condition: { match: "count"; conditions: []; atLeast: () => number };
+    }>().not.toExtend<FilterAlias>();
+  });
+
+  it("takes bounds only on a group by count, and a threshold only on a weighted one", () => {
+    const conditions: AliasCondition[] = [];
+    const bounded: AliasCondition[] = [
+      { match: "count", conditions, atLeast: 1, atMost: 2 },
+      { match: "weighted", conditions, weights: [], threshold: 1 },
+      // @ts-expect-error a bound belongs to a group by count
+      { match: "all", conditions, atLeast: 1 },
+      // @ts-expect-error a bound belongs to a group by count
+      { match: "weighted", conditions, atMost: 1 },
+      // @ts-expect-error a threshold belongs to a weighted group
+      { match: "count", conditions, threshold: 1 },
+    ];
+    expectTypeOf(bounded).toExtend<readonly AliasCondition[]>();
   });
 
   it("reads a stored rule through a definition on the clock and the device, with its evidence", () => {
