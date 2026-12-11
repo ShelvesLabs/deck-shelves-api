@@ -20,7 +20,7 @@ function clearState() {
 
 function installDeckShelves(register: DeckShelvesGlobal["register"]): DeckShelvesPublicAPI {
   const api = {} as DeckShelvesPublicAPI;
-  (globalThis as unknown as { deckShelves: DeckShelvesGlobal }).deckShelves = {
+  (globalThis as { deckShelves?: DeckShelvesGlobal }).deckShelves = {
     version: 5,
     contractVersion: "5.0.0",
     api,
@@ -35,9 +35,9 @@ function dispatch(name: string) {
 
 // Mimics the plugin's drain: registers each queued entry and keeps its live unsubscribe.
 function drain() {
-  const ds = (globalThis as unknown as { deckShelves: DeckShelvesGlobal }).deckShelves;
+  const ds = (globalThis as { deckShelves?: DeckShelvesGlobal }).deckShelves;
   for (const entry of queue() ?? []) {
-    entry.unsub = ds.register(entry.integration as DeckShelvesIntegration);
+    entry.unsub = ds?.register(entry.integration as DeckShelvesIntegration);
   }
 }
 

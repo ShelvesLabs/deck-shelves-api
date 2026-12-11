@@ -569,6 +569,39 @@ describe("Deck Shelves public API", () => {
     >().toEqualTypeOf<FieldOperator>();
   });
 
+  it("reads stored options as loosely as the alias says, with an answer when it cannot", () => {
+    const deckLevel: FilterAlias = {
+      filterType: "acme.level",
+      ifUnreadable: true,
+      condition: {
+        field: "acme.level",
+        operator: "isAnyOf",
+        value: {
+          option: "levels",
+          map: { verified: "3", playable: "2" },
+          trim: true,
+          dropUnmapped: true,
+        },
+      },
+    };
+    const atLeastMinutes: FilterAlias = {
+      filterType: "acme.minutes",
+      ifUnreadable: false,
+      condition: {
+        field: "acme.minutes",
+        operator: "greaterThanOrEqual",
+        value: { option: "min", strictNumbers: true },
+      },
+    };
+    expectTypeOf([deckLevel, atLeastMinutes]).toExtend<readonly FilterAlias[]>();
+    expectTypeOf<FilterAlias["ifUnreadable"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<{
+      filterType: "acme.x";
+      condition: { field: "acme.x"; operator: "isKnown" };
+      ifUnreadable: () => boolean;
+    }>().not.toExtend<FilterAlias>();
+  });
+
   it("declares at least two of three conditions as a group by count", () => {
     const wellLiked: FilterAlias = {
       filterType: "acme.well-liked",
@@ -658,6 +691,16 @@ describe("Deck Shelves public API", () => {
         { field: "game.sortName" },
       ];
     }>().toExtend<SortAlias>();
+    expectTypeOf<{
+      sortKey: "acme.price";
+      parts: [{ field: "acme.price"; unknownAs: 0 }];
+      sourceTypes: ["wishlist", "store"];
+    }>().toExtend<SortAlias>();
+    expectTypeOf<{
+      sortKey: "acme.price";
+      parts: [];
+      sourceTypes: ["friends"];
+    }>().not.toExtend<SortAlias>();
     expectTypeOf<{ compare: (a: number, b: number) => number }>().not.toExtend<AliasSortPart>();
     expectTypeOf<{
       id: "acme";

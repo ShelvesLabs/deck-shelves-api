@@ -8,6 +8,9 @@
 
 [![CI](https://github.com/shelveslabs/deck-shelves-api/actions/workflows/ci.yml/badge.svg)](https://github.com/shelveslabs/deck-shelves-api/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/@deck-shelves/api?logo=npm&color=cb3837)](https://www.npmjs.com/package/@deck-shelves/api)
+[![npm next](https://img.shields.io/npm/v/@deck-shelves/api/next?label=next&logo=npm&color=cb3837)](https://www.npmjs.com/package/@deck-shelves/api/v/next)
+[![Types](https://img.shields.io/npm/types/@deck-shelves/api?logo=typescript&logoColor=white)](src/types.ts)
+[![License](https://img.shields.io/npm/l/@deck-shelves/api?color=blue)](LICENSE)
 
 </div>
 
@@ -142,3 +145,7 @@ Contributing, releases and security reports follow the organization's [defaults]
 ## License
 
 [MIT](LICENSE) © [santojon](https://github.com/santojon)
+
+## About
+
+Part of [Deck Shelves](https://github.com/santojon/Deck-Shelves).

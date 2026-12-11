@@ -20,7 +20,7 @@ registered. Deck Shelves 3.4.x does not read `apiRange`: it mounts every integra
 
 - Left out, `apiRange` is filled in by `register`: from the package's contract version up to the
   next major. The 4.x client hands no range, so Deck Shelves 3.5 refuses what it registers.
-- A pre-release contract such as `5.0.0-beta.1` satisfies only a range that names a pre-release of
+- A pre-release contract such as `5.0.0-rc.1` satisfies only a range that names a pre-release of
   5.0.0. `>=5.0.0-0 <6.0.0` does, and so does the range a pre-release client fills in;
   `>=5.0.0 <6.0.0` does not.
 - Inside the range, feature-detect what is newer than its lower bound.
@@ -229,9 +229,16 @@ settings as saved until an alias reads it. An alias names only its own provider'
 Shelves refuses the whole provider when an alias names another provider's field, or claims one of
 Deck Shelves' own filter types, sort keys or rule kinds, or an id another provider's alias holds.
 
+When the 4.x `evaluate` read its params loosely, a stored option can say so: `trim` trims stored
+text, `strictNumbers` reads `"30"` as text rather than a number, and `dropUnmapped` skips list
+members `map` does not name. `ifUnreadable` on the alias answers for a stored condition it still
+cannot read, as `evaluate` returned `true` or `false` for bad params, instead of showing no games.
+
 A sort alias orders by its parts in turn, each ascending unless `descending`, with `unknownAs` for a
 game without a value. A part can also be `{ condition, descending }`: the games it passes sort after
 the others, or before them when descending. Reversing the shelf's sort reverses the whole order.
+`sourceTypes` limits the parts to some kinds of source, such as `["wishlist", "store"]`; on any
+other the key orders by name.
 For a new sort, a field with `"sort"` in its `uses` is a sort key already; the alias only keeps a
 stored key working. A sort that needs code over the whole set, not values per game, is an order
 provider.
