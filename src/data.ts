@@ -3,6 +3,7 @@
 
 import type { Unsubscribe } from "./common";
 import type { FieldOperator, PublicFieldCondition } from "./filters";
+import type { PublicShelfSource } from "./shelves";
 
 type FieldScope = "game" | "device";
 
@@ -90,6 +91,13 @@ export interface AliasOption {
   map?: Readonly<Record<string, Constant>>;
   /** Multiplies a number. */
   times?: number;
+  /** Trims a stored text, and each text of a stored list, before it is read. */
+  trim?: boolean;
+  /** Reads only a stored number as a number: numeric text is then of another kind. */
+  strictNumbers?: boolean;
+  /** Leaves out the members of a stored list that `map` does not name, instead of leaving the
+   *  stored condition unread; a list left with none is unreadable. */
+  dropUnmapped?: boolean;
 }
 
 /** A property of the member a group on a stored list is reading. */
@@ -181,6 +189,9 @@ export interface FilterAlias {
   condition: AliasCondition;
   /** Whether a composite's condition on its joined result may hold this type. */
   joined?: boolean;
+  /** The answer, before the stored negation, for a stored condition whose options cannot be read;
+   *  without it, the condition is left unread. */
+  ifUnreadable?: boolean;
 }
 
 /** One step of a sort alias: a field's value, or whether an app passes a condition (those that
@@ -194,6 +205,10 @@ export type AliasSortPart =
 export interface SortAlias {
   sortKey: string;
   parts: ReadonlyArray<AliasSortPart>;
+  /** The kinds of source the parts order: the shelf's source, or a composite entry's with a sort
+   *  of its own, a composite's joined set counting as `composite`. On any other, the key orders
+   *  by name. Every kind when left out. */
+  sourceTypes?: ReadonlyArray<PublicShelfSource["type"]>;
 }
 
 /** Reads a stored visibility or trigger rule of `ruleKind` as conditions on the provider's device
