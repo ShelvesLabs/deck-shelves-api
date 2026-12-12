@@ -4,6 +4,7 @@ import type { CatalogsApi } from "./catalogs";
 import type { DataApi } from "./data";
 import type { FiltersApi } from "./filters";
 import type { FocusApi } from "./focus";
+import type { HistoryApi } from "./history";
 import type { I18nApi } from "./i18n";
 import type { ImportExportApi } from "./import-export";
 import type { IntegrationsApi } from "./integrations";
@@ -16,6 +17,7 @@ import type { SideMenuApi } from "./side-menu";
 import type { SortingApi } from "./sorting";
 import type { onReady, onTeardown, register } from "./index";
 import type {
+  AccountScope,
   AssetType,
   ContextAwareShelfSourceDescriptor,
   ContextProviderDescriptor,
@@ -43,11 +45,17 @@ import type {
   FieldOperator,
   FieldType,
   FocusedCardInfo,
+  HistoryChange,
+  HistoryMetric,
+  HistoryProviderDescriptor,
+  HistoryResult,
+  HistorySpan,
   ImportHandlerDescriptor,
   ImportTarget,
   IntegrationInfo,
   OrderProviderDescriptor,
   ParsedImport,
+  PeriodQuery,
   PublicCondition,
   PublicConditionGroup,
   PublicFieldCondition,
@@ -986,13 +994,136 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<import("./types").MetadataProviderDescriptor>();
   });
 
+  it("declares the history provider and a metric of each kind", () => {
+    expectTypeOf<HistoryProviderDescriptor["id"]>().toBeString();
+    expectTypeOf<HistoryProviderDescriptor["displayName"]>().toBeString();
+    expectTypeOf<HistoryProviderDescriptor["version"]>().toEqualTypeOf<
+      string | number | undefined
+    >();
+    expectTypeOf<HistoryProviderDescriptor["metrics"]>().toEqualTypeOf<
+      ReadonlyArray<HistoryMetric>
+    >();
+    expectTypeOf<HistoryProviderDescriptor["resolve"]>().toEqualTypeOf<
+      (query: PeriodQuery, signal: AbortSignal) => Promise<ReadonlyArray<HistoryResult>>
+    >();
+    expectTypeOf<NonNullable<HistoryProviderDescriptor["subscribe"]>>().toEqualTypeOf<
+      (onChange: (change: HistoryChange) => void) => Unsubscribe
+    >();
+    expectTypeOf<HistoryChange>().toEqualTypeOf<{ metrics?: ReadonlyArray<string> }>();
+    expectTypeOf<{
+      id: "p";
+      displayName: "P";
+      metrics: [];
+      resolve: () => Promise<[]>;
+    }>().toExtend<HistoryProviderDescriptor>();
+
+    type Named = { id: string; displayName: string; schemaVersion: 1; scopes: ["signed-in"] };
+    for (const kind of ["count", "ratio", "rank", "series", "distribution"] as const) {
+      expectTypeOf<Named & { kind: typeof kind; unit: "games" }>().toExtend<HistoryMetric>();
+    }
+    expectTypeOf<Named & { kind: "duration"; unit: "minutes" }>().toExtend<HistoryMetric>();
+    expectTypeOf<
+      Named & { kind: "count"; unit: "sessions"; semantic: "play.sessions" }
+    >().toExtend<HistoryMetric>();
+    expectTypeOf<
+      Omit<Named, "scopes"> & { kind: "count"; unit: "x"; scopes: ["signed-in", "device"] }
+    >().toExtend<HistoryMetric>();
+    expectTypeOf<HistoryMetric["semantic"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<HistoryMetric["scopes"]>().toEqualTypeOf<ReadonlyArray<AccountScope>>();
+
+    expectTypeOf<Named & { kind: "duration" }>().not.toExtend<HistoryMetric>();
+    expectTypeOf<Named & { kind: "duration"; unit: "days" }>().not.toExtend<HistoryMetric>();
+    expectTypeOf<Named & { kind: "count" }>().not.toExtend<HistoryMetric>();
+    expectTypeOf<Named & { kind: "average"; unit: "x" }>().not.toExtend<HistoryMetric>();
+    expectTypeOf<
+      Omit<Named, "schemaVersion"> & { kind: "count"; unit: "x" }
+    >().not.toExtend<HistoryMetric>();
+  });
+
+  it("declares the period query and a result typed by the metric's kind", () => {
+    expectTypeOf<AccountScope>().toEqualTypeOf<"signed-in" | "device">();
+    expectTypeOf<PeriodQuery>().toEqualTypeOf<{
+      from: number;
+      to: number;
+      timeZone: string;
+      metrics: ReadonlyArray<string>;
+      scope: AccountScope;
+    }>();
+    for (const scope of ["signed-in", "device"] as const) {
+      expectTypeOf<{
+        from: 1767225600000;
+        to: 1798761600000;
+        timeZone: "America/Sao_Paulo";
+        metrics: ["p.sessions"];
+        scope: typeof scope;
+      }>().toExtend<PeriodQuery>();
+    }
+    expectTypeOf<{
+      from: 0;
+      to: 1;
+      timeZone: "UTC";
+      metrics: [];
+      scope: "everyone";
+    }>().not.toExtend<PeriodQuery>();
+
+    type Base = {
+      id: string;
+      covered: HistorySpan[];
+      revision: "r1";
+      observedAt: number;
+      provenance: "P";
+    };
+    type Known<V> = Base & { status: "known"; value: V };
+    expectTypeOf<Known<0>>().toExtend<HistoryResult<"count">>();
+    expectTypeOf<Known<90>>().toExtend<HistoryResult<"duration">>();
+    expectTypeOf<Known<0.5>>().toExtend<HistoryResult<"ratio">>();
+    expectTypeOf<Known<[{ entity: "620"; value: 12; position: 1 }]>>().toExtend<
+      HistoryResult<"rank">
+    >();
+    expectTypeOf<Known<[{ from: 0; to: 1; value: 3 }]>>().toExtend<HistoryResult<"series">>();
+    expectTypeOf<Known<[{ label: "Morning"; value: 3 }]>>().toExtend<
+      HistoryResult<"distribution">
+    >();
+    expectTypeOf<Base & { status: "partial"; value: 4; confidence: "estimated" }>().toExtend<
+      HistoryResult<"count">
+    >();
+    for (const status of ["unknown", "unavailable", "error"] as const) {
+      expectTypeOf<Base & { status: typeof status }>().toExtend<HistoryResult>();
+    }
+    expectTypeOf<HistoryResult["confidence"]>().toEqualTypeOf<
+      "observed" | "estimated" | undefined
+    >();
+
+    expectTypeOf<Base & { status: "unknown"; value: 0 }>().not.toExtend<HistoryResult>();
+    expectTypeOf<Base & { status: "known" }>().not.toExtend<HistoryResult>();
+    expectTypeOf<Known<[{ entity: "620"; value: 12 }]>>().not.toExtend<HistoryResult<"rank">>();
+    expectTypeOf<Known<[]>>().not.toExtend<HistoryResult<"count">>();
+  });
+
+  it("offers the history members", () => {
+    expectTypeOf<Api["registerHistoryProvider"]>().toEqualTypeOf<
+      (d: HistoryProviderDescriptor) => Unsubscribe
+    >();
+    expectTypeOf<Api["getRegisteredHistoryProviders"]>().returns.toEqualTypeOf<
+      ReadonlyArray<HistoryProviderDescriptor>
+    >();
+  });
+
+  it("gives Deck Shelves' own history no shape of its own", () => {
+    // @ts-expect-error Deck Shelves registers a history provider like a plugin's
+    expectTypeOf<import("./types").DeckShelvesHistoryProvider>();
+    expectTypeOf<Api["registerHistoryProvider"]>()
+      .parameter(0)
+      .toEqualTypeOf<HistoryProviderDescriptor>();
+  });
+
   it("offers the translations member", () => {
     expectTypeOf<Api["registerTranslations"]>().toEqualTypeOf<
       (locale: string, dict: Record<string, string>) => void
     >();
   });
 
-  it("composes the contract from fifteen member groups, major 5", () => {
+  it("composes the contract from sixteen member groups, major 5", () => {
     expectTypeOf<Api["version"]>().toEqualTypeOf<5>();
     expectTypeOf<Api>().toExtend<ShelvesApi>();
     expectTypeOf<Api>().toExtend<FiltersApi>();
@@ -1009,6 +1140,7 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<Api>().toExtend<ProvidersApi>();
     expectTypeOf<Api>().toExtend<I18nApi>();
     expectTypeOf<Api>().toExtend<DataApi>();
+    expectTypeOf<Api>().toExtend<HistoryApi>();
     // @ts-expect-error the groups stay internal
     expectTypeOf<import("./types").ShelvesApi>();
   });

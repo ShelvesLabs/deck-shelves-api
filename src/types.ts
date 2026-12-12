@@ -43,6 +43,20 @@ export type {
   RuleAlias,
   SortAlias,
 } from "./data";
+export type {
+  AccountScope,
+  DistributionBucket,
+  HistoryChange,
+  HistoryMetric,
+  HistoryMetricKind,
+  HistoryProviderDescriptor,
+  HistoryResult,
+  HistorySpan,
+  HistoryValue,
+  PeriodQuery,
+  RankEntry,
+  SeriesPoint,
+} from "./history";
 export type { OrderProviderDescriptor } from "./sorting";
 export type {
   ExportHandlerDescriptor,

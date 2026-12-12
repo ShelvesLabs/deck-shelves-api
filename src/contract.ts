@@ -6,6 +6,7 @@ import type { CatalogsApi } from "./catalogs";
 import type { DataApi } from "./data";
 import type { FiltersApi } from "./filters";
 import type { FocusApi } from "./focus";
+import type { HistoryApi } from "./history";
 import type { I18nApi } from "./i18n";
 import type { ImportExportApi } from "./import-export";
 import type { IntegrationsApi } from "./integrations";
@@ -33,7 +34,8 @@ export interface DeckShelvesPublicAPI
     SideMenuApi,
     ProvidersApi,
     I18nApi,
-    DataApi {
+    DataApi,
+    HistoryApi {
   /** The contract's major, equal to the package's. Within an accepted range, feature-detect the
    *  members newer than its lower bound. */
   readonly version: 5;
