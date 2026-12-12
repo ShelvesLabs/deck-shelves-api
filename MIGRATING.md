@@ -114,8 +114,14 @@ text.
 `FieldDescriptor`, `DataQuery`, `DataEnvelope`, `DataCell` and `DataChange`; `registerOrderProvider`
 and `getRegisteredOrderProviders`, with `OrderProviderDescriptor`; the field condition
 `PublicFieldCondition` with `FieldOperators`, `FieldOperator` and `FieldType`, and the union
-`PublicCondition`; `FilterAlias`, `SortAlias` and `RuleAlias`, built from the `Alias*` shapes; and
-the client's `DeckShelvesClientError` and `DeckShelvesClientOptions`.
+`PublicCondition`; `FilterAlias`, `SortAlias` and `RuleAlias`, built from the `Alias*` shapes;
+`registerHistoryProvider` and `getRegisteredHistoryProviders`, with `HistoryProviderDescriptor`,
+`HistoryMetric`, `PeriodQuery`, `HistoryResult` and the shapes they use; and the client's
+`DeckShelvesClientError` and `DeckShelvesClientOptions`.
+
+A 4.x statistics provider keeps working as it was. A plugin that keeps a history of its own and
+wants Deck Shelves to show a period from it registers a history provider beside it: a statistics
+entry has one value and no coverage, so it cannot tell a zero from a period it did not measure.
 
 ## Filter types and sort options as aliases
 

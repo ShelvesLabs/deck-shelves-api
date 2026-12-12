@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeckShelvesGlobal, DeckShelvesIntegration, DeckShelvesPublicAPI } from "./contract";
+import type { HistoryProviderDescriptor } from "./history";
 import { getApi, isReady, onReady, onTeardown, register } from "./client";
 
 const PENDING_KEY = Symbol.for("deck-shelves/pending");
@@ -443,6 +444,60 @@ describe("Deck Shelves API registration", () => {
     expect(() => offBusy()).not.toThrow();
     expect(onError).toHaveBeenCalledTimes(2);
     expect(queue()).toHaveLength(0);
+  });
+
+  it("leaves a history provider's queries and answers to Deck Shelves", async () => {
+    const providers = new Set<HistoryProviderDescriptor>();
+    const api = installDeckShelves((integration) => {
+      integration.onMount(api);
+      return () => providers.clear();
+    });
+    api.registerHistoryProvider = (provider) => {
+      providers.add(provider);
+      return () => providers.delete(provider);
+    };
+    const onError = vi.fn();
+    const off = register(
+      {
+        name: "history",
+        apiRange: RANGE,
+        onMount(mounted) {
+          mounted.registerHistoryProvider({
+            id: "hist",
+            displayName: "History",
+            metrics: [
+              {
+                id: "hist.sessions",
+                displayName: "Sessions",
+                kind: "count",
+                unit: "sessions",
+                schemaVersion: 1,
+                scopes: ["signed-in"],
+              },
+            ],
+            resolve: () => Promise.reject(new Error("no history")),
+          });
+        },
+      },
+      { onError },
+    );
+
+    const [provider] = providers;
+    const query = {
+      from: 0,
+      to: 86_400_000,
+      timeZone: "UTC",
+      metrics: ["hist.sessions"],
+      scope: "signed-in",
+    } as const;
+    await expect(provider?.resolve(query, new AbortController().signal)).rejects.toThrow(
+      "no history",
+    );
+    expect(onError).not.toHaveBeenCalled();
+    expect(queue()).toBeUndefined();
+
+    off();
+    expect(providers.size).toBe(0);
   });
 
   it("hands its own range on every path to an integration without one", async () => {
