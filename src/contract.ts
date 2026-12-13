@@ -19,6 +19,21 @@ import type { SideMenuApi } from "./side-menu";
 import type { SortingApi } from "./sorting";
 import type { Unsubscribe } from "./common";
 
+/** Everything an integration can register with and read from Deck Shelves. It is the `api` an
+ *  integration's `onMount` receives, and it belongs to that mount: what the mount registers is
+ *  released when the mount ends. Listeners it takes (`subscribe...`) return their cancel.
+ *
+ *  @example
+ *  ```ts
+ *  register({
+ *    name: "my-plugin",
+ *    onMount(api) {
+ *      api.registerShelfSource({ id: "my-plugin/picks", label: "Picks", resolve: () => [220, 620] });
+ *      api.subscribeShelves((shelves) => console.log(shelves.length));
+ *    },
+ *  });
+ *  ```
+ */
 export interface DeckShelvesPublicAPI
   extends ShelvesApi,
     FiltersApi,
@@ -41,6 +56,20 @@ export interface DeckShelvesPublicAPI
   readonly version: 5;
 }
 
+/** What a plugin hands to `register`: its name, the contract versions it supports and the code
+ *  that runs while Deck Shelves is loaded.
+ *
+ *  @example
+ *  ```ts
+ *  const integration: DeckShelvesIntegration = {
+ *    name: "my-plugin",
+ *    apiRange: ">=5.0.0-0 <6.0.0",
+ *    onMount(api) {
+ *      api.registerSearchProvider({ id: "my-plugin", displayName: "Mine", search: () => [] });
+ *    },
+ *  };
+ *  ```
+ */
 export interface DeckShelvesIntegration {
   /** Names the integration in diagnostics; one name stands at a time. */
   name: string;
@@ -49,7 +78,11 @@ export interface DeckShelvesIntegration {
   /** The contract versions the integration works with, such as ">=5.0.0 <6.0.0": comparators
    *  `>=`, `>`, `<=`, `<` or `=` with full versions, joined by spaces, and sets joined by `||`.
    *  Deck Shelves mounts it only when its contract version is in range. `register` fills in its
-   *  own when this is left out. */
+   *  own when this is left out.
+   *
+   *  While Deck Shelves' core is a pre-release, such as `5.0.0-rc.1`, a range accepts it only if
+   *  it names a pre-release: use `>=5.0.0-0 <6.0.0`, or leave the range out. `>=5.0.0 <6.0.0`
+   *  refuses it. */
   apiRange?: string;
   /** Called each time Deck Shelves starts with the integration accepted, with an API that
    *  belongs to this mount. If it throws or rejects, what it registered is released. */
@@ -65,7 +98,10 @@ export interface DeckShelvesGlobal {
   readonly version: number;
   /** The contract's version, such as "5.0.0". */
   readonly contractVersion: string;
+  /** The API of the running contract. */
   readonly api: DeckShelvesPublicAPI;
+  /** Registers an integration with Deck Shelves now; returns its cancel. Plugins use the
+   *  package's `register`, which also covers the time before Deck Shelves loads. */
   register(integration: DeckShelvesIntegration): Unsubscribe;
 }
 

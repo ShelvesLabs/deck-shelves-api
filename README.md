@@ -24,6 +24,8 @@ Plugins register shelf sources, data providers with typed fields, order provider
 pnpm add @deck-shelves/api   # or npm install / yarn add
 ```
 
+Pre-releases of the next contract install from the `next` tag: `pnpm add @deck-shelves/api@next`. Coming from 4.x, read [MIGRATING.md](MIGRATING.md) first.
+
 The package has no runtime dependencies and ships ESM and CJS builds, each with its type declarations.
 
 ## Quick start
@@ -83,7 +85,7 @@ The user can then keep a shelf of the games whose `lengths.story` is under 10 ho
 
 ## Versions
 
-The contract is versioned apart from Deck Shelves: an additive change raises its minor, a breaking one its major. An integration states the contract versions it works with in `apiRange`, such as `">=5.0.0 <6.0.0"`, and Deck Shelves mounts it only when its own contract version is in range; one out of range is listed as refused in its diagnostics, with nothing registered. Without an `apiRange`, `register` fills in this package's: from its version up to the next major. Inside the range, feature-detect members newer than its lower bound. `getEnvironment()` gives the running contract's `contractVersion`.
+The contract is versioned apart from Deck Shelves: an additive change raises its minor, a breaking one its major. An integration states the contract versions it works with in `apiRange`, such as `">=5.0.0 <6.0.0"`, and Deck Shelves mounts it only when its own contract version is in range; one out of range is listed as refused in its diagnostics, with nothing registered. While Deck Shelves' core is a pre-release, such as `5.0.0-rc.1`, a range accepts it only if it names a pre-release: write `>=5.0.0-0 <6.0.0`, or leave the range out, since `>=5.0.0 <6.0.0` refuses it. Without an `apiRange`, `register` fills in this package's: from its version up to the next major. Inside the range, feature-detect members newer than its lower bound. `getEnvironment()` gives the running contract's `contractVersion`.
 
 ## Migrating from 4.x
 

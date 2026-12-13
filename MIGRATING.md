@@ -10,7 +10,7 @@ and Deck Shelves 3.4.x is the last line on contract 4.
 Most of the API: shelf sources, the shelf, profile and settings reads, import and export, search,
 the side menu, statistics, focus, asset URLs and translations. A plugin that uses nothing the
 tables below list as changed or removed installs version 5 and is done: `register` fills in the
-`apiRange` that Deck Shelves 3.5 asks for. The package declares Node 26 or later in `engines`.
+`apiRange` that Deck Shelves 3.5 asks for.
 
 ## Versions and `apiRange`
 
@@ -85,7 +85,7 @@ text.
 
 | 4.x | 5.0 |
 | --- | --- |
-| `DeckShelvesPublicAPI` | `version` is `5`; the members under Removed are gone and four are new |
+| `DeckShelvesPublicAPI` | `version` is `5`; the members under Removed are gone and six are new |
 | `PublicFilterItem`: `{ type, params, inverted }` | `PublicFilterCondition`: `{ filter, options, negate }` |
 | `PublicFilterGroup`: `{ mode: "and" \| "or", items }` | `PublicConditionGroup`: `{ match: "all" \| "any", conditions, negate }`, with any `PublicCondition` inside |
 | `PublicShelfSource` | A filter source holds `condition` in place of `group`; a smart source's `smartParams` hold numbers; each source of a composite may carry its own `sort`, `sortReverse`, `limit` and `manualOrder`, and the composite a `postFilter` |

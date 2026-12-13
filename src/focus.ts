@@ -2,8 +2,11 @@
 
 import type { Unsubscribe } from "./common";
 
+/** The game card the user has focused. */
 export interface FocusedCardInfo {
+  /** The card's app id. */
   appid: number;
+  /** The shelf holding the card, or null when it is on none. */
   shelfId: string | null;
 }
 

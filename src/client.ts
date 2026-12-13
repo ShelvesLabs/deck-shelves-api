@@ -125,7 +125,19 @@ function cancelQueued(
 
 /** Registers an integration now or once Deck Shelves loads; returns its cancel. Without an
  *  `apiRange`, Deck Shelves gets an object derived from it with this package's range. Queued-path
- *  errors go to `onError`; direct-path ones are thrown. */
+ *  errors go to `onError`; direct-path ones are thrown.
+ *
+ *  @example
+ *  ```ts
+ *  const off = register({
+ *    name: "my-plugin",
+ *    onMount(api) {
+ *      api.registerShelfSource({ id: "my-plugin/picks", label: "Picks", resolve: () => [220] });
+ *    },
+ *  });
+ *  // Call off() when the plugin unloads.
+ *  ```
+ */
 export function register(
   integration: DeckShelvesIntegration,
   options?: DeckShelvesClientOptions,
@@ -150,7 +162,13 @@ export function register(
   };
 }
 
-/** The live API when Deck Shelves is loaded, else null; for short-lived scripts. */
+/** The live API when Deck Shelves is loaded, else null; for short-lived scripts.
+ *
+ *  @example
+ *  ```ts
+ *  const shelves = getApi()?.getShelves() ?? [];
+ *  ```
+ */
 export function getApi(): DeckShelvesGlobal["api"] | null {
   return getDeckShelves()?.api ?? null;
 }
@@ -160,7 +178,13 @@ export function isReady(): boolean {
   return getDeckShelves() !== null;
 }
 
-/** Calls `cb` once Deck Shelves is ready, on a later microtask if it already is. */
+/** Calls `cb` once Deck Shelves is ready, on a later microtask if it already is. Returns its cancel.
+ *
+ *  @example
+ *  ```ts
+ *  const off = onReady((api) => console.log(api.getEnvironment().contractVersion));
+ *  ```
+ */
 export function onReady(
   cb: (api: DeckShelvesGlobal["api"]) => void,
   options?: DeckShelvesClientOptions,
@@ -193,7 +217,13 @@ export function onReady(
   };
 }
 
-/** Calls `cb` on every Deck Shelves teardown: unload, reload or reset. */
+/** Calls `cb` on every Deck Shelves teardown: unload, reload or reset. Returns its cancel.
+ *
+ *  @example
+ *  ```ts
+ *  const off = onTeardown(() => clearInterval(timer));
+ *  ```
+ */
 export function onTeardown(cb: () => void, options?: DeckShelvesClientOptions): Unsubscribe {
   return listen(TEARDOWN_EVENT, () => {
     try {

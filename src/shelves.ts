@@ -7,13 +7,21 @@ import type { PublicCondition } from "./filters";
  *  order), the id of a field offered for sorts, or an order provider's id; each reverse flag turns
  *  its key descending. */
 export interface PublicShelf {
+  /** The shelf's id. */
   id: string;
+  /** The title the user gave it. */
   title: string;
+  /** Whether the shelf is on. */
   enabled: boolean;
+  /** Whether the shelf is kept out of the home screen. */
   hidden: boolean;
+  /** Where the shelf's apps come from. */
   source: PublicShelfSource;
+  /** The most apps the shelf shows. */
   limit?: number;
+  /** A sort key, or several applied in turn. */
   sort?: string | string[];
+  /** Whether each sort key is descending, or one flag for all of them. */
   sortReverse?: boolean | boolean[];
 }
 
@@ -44,34 +52,55 @@ export type PublicShelfSource =
       postFilter?: PublicCondition;
     };
 
+/** A smart shelf, as plain data: a mode that picks its apps, with numeric parameters. */
 export interface PublicSmartShelf {
+  /** The smart shelf's id. */
   id: string;
+  /** The title the user gave it. */
   title: string;
+  /** The mode that picks its apps. */
   mode: string;
+  /** Whether the shelf is on. */
   enabled: boolean;
+  /** Whether the shelf is kept out of the home screen. */
   hidden: boolean;
+  /** The most apps the shelf shows. */
   limit?: number;
+  /** A sort key, or several applied in turn. */
   sort?: string | string[];
+  /** Whether each sort key is descending, or one flag for all of them. */
   sortReverse?: boolean | boolean[];
+  /** The mode's parameters, by name. */
   smartParams?: Record<string, number>;
 }
 
 /** A shelf source a plugin offers: `resolve` returns up to `limit` app ids. */
 export interface ExternalShelfSourceDescriptor {
+  /** The source's id, unique among shelf sources. */
   id: string;
+  /** The name shown for the source. */
   label?: string;
+  /** The name shown for the source; takes the place of `label`. */
   displayName?: string;
+  /** Shown in diagnostics only. */
   version?: string | number;
+  /** Up to `limit` app ids, in the order the shelf shows them. */
   resolve(limit: number): Promise<number[]> | number[];
 }
 
 /** A smart shelf mode a plugin offers, with numeric parameters the user tunes. */
 export interface SmartShelfSourceDescriptor {
+  /** The mode's id, unique among smart shelf modes. */
   id: string;
+  /** The name shown for the mode. */
   label?: string;
+  /** The name shown for the mode; takes the place of `label`. */
   displayName?: string;
+  /** Shown in diagnostics only. */
   version?: string | number;
+  /** Groups the mode in the UI. */
   category?: string;
+  /** The parameters the user tunes: name, label, range and step, and a unit as display text. */
   paramMeta?: Readonly<
     Record<string, { label: string; min: number; max: number; step: number; unit?: string }>
   >;
@@ -82,6 +111,7 @@ export interface SmartShelfSourceDescriptor {
     params?: Readonly<Record<string, number>>,
     context?: ShelfResolveContext,
   ): number[] | Promise<number[]>;
+  /** The value of each parameter when the user has not set it. */
   defaultParams?: Readonly<Record<string, number>>;
   /** The hours its smart shelves show at when they set none, as smart shelves store them. */
   defaultWindows?: ReadonlyArray<{ start: number; end: number; days?: ReadonlyArray<number> }>;
@@ -101,6 +131,7 @@ export interface ShelfResolveContext {
  *  invalidates, debounces and cancels the calls. It has its own registry, apart from
  *  `registerShelfSource`. */
 export interface ContextAwareShelfSourceDescriptor extends ExternalShelfSourceDescriptor {
+  /** How the source uses the focus. */
   context?: {
     /** When true, Deck Shelves may skip `resolve` while nothing is focused. */
     requiresFocusedApp?: boolean;
