@@ -24,7 +24,7 @@ Plugins register shelf sources, data providers with typed fields, order provider
 pnpm add @deck-shelves/api   # or npm install / yarn add
 ```
 
-Pre-releases of the next contract install from the `next` tag: `pnpm add @deck-shelves/api@next`. Coming from 4.x, read [MIGRATING.md](MIGRATING.md) first.
+The 5.0 contract installs from the `next` tag: `pnpm add @deck-shelves/api@next`. Once 5.0.0 is the `latest` release, the plain install gives it too. Coming from 4.x, read [MIGRATING.md](MIGRATING.md) first.
 
 The package has no runtime dependencies and ships ESM and CJS builds, each with its type declarations.
 
