@@ -44,12 +44,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/shelveslabs/deck-shelves-api.git"
+    "url": "git+https://github.com/ShelvesLabs/deck-shelves-api.git"
   },
   "bugs": {
-    "url": "https://github.com/shelveslabs/deck-shelves-api/issues"
+    "url": "https://github.com/ShelvesLabs/deck-shelves-api/issues"
   },
-  "homepage": "https://github.com/shelveslabs/deck-shelves-api#readme",
+  "homepage": "https://github.com/ShelvesLabs/deck-shelves-api#readme",
   "publishConfig": {
     "access": "public",
     "provenance": true
