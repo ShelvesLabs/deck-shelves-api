@@ -209,6 +209,9 @@ export type AliasCondition = AliasFieldCondition | AliasClockCondition | AliasGr
 export interface FilterAlias {
   /** The id of the filter type the alias reads. */
   filterType: string;
+  /** The name the editor shows for the filter type; its id when left out. A text registered under
+   *  `integration_<filterType>` translates it. */
+  displayName?: string;
   /** What a stored condition on the type reads as. */
   condition: AliasCondition;
   /** Whether a composite's condition on its joined result may hold this type. */
@@ -218,7 +221,7 @@ export interface FilterAlias {
   ifUnreadable?: boolean;
 }
 
-/** One step of a sort alias: a field's value, or whether an app passes a condition (those that
+/** One part of a sort alias: a field's value, or whether an app passes a condition (those that
  *  pass sort after the others). Ascending unless `descending`. */
 export type AliasSortPart =
   | { field: string; descending?: boolean; unknownAs?: Constant }
@@ -229,7 +232,10 @@ export type AliasSortPart =
 export interface SortAlias {
   /** The sort key the alias reads. */
   sortKey: string;
-  /** The steps the order is made of. */
+  /** The name the editor shows for the sort key; its id when left out. A text registered under
+   *  `integration_<sortKey>` translates it. */
+  displayName?: string;
+  /** The parts the order is made of. */
   parts: ReadonlyArray<AliasSortPart>;
   /** The kinds of source the parts order: the shelf's source, or a composite entry's with a sort
    *  of its own, a composite's joined set counting as `composite`. On any other, the key orders

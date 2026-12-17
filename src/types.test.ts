@@ -722,6 +722,26 @@ describe("Deck Shelves public API", () => {
     }>().toExtend<DataProviderDescriptor>();
   });
 
+  it("names a filter type and a sort key with an optional label", () => {
+    expectTypeOf<FilterAlias["displayName"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<SortAlias["displayName"]>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<{
+      filterType: "acme.long";
+      displayName: "Long games";
+      condition: { field: "acme.length"; operator: "isKnown" };
+    }>().toExtend<FilterAlias>();
+    expectTypeOf<{
+      sortKey: "acme.length";
+      displayName: "Longest first";
+      parts: [{ field: "acme.length"; descending: true }];
+    }>().toExtend<SortAlias>();
+    expectTypeOf<{
+      sortKey: "acme.length";
+      displayName: () => string;
+      parts: [];
+    }>().not.toExtend<SortAlias>();
+  });
+
   it("declares the import and export shapes and their members", () => {
     expectTypeOf<ImportTarget>().toEqualTypeOf<"shelves" | "smart_shelves">();
     expectTypeOf<ExternalImportTypeDescriptor["target"]>().toEqualTypeOf<

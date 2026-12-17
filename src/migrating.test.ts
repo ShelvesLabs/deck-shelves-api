@@ -20,6 +20,7 @@ const ANY_TIME: AliasCondition = { match: "all", conditions: [] };
 
 const topRated: FilterAlias = {
   filterType: "my-plugin.top-rated",
+  displayName: "Top rated",
   condition: {
     match: "all",
     conditions: [
@@ -46,6 +47,7 @@ const topRated: FilterAlias = {
 
 const bestFirst: SortAlias = {
   sortKey: "my-plugin.best-first",
+  displayName: "Best rated first",
   parts: [
     { field: "my-plugin.stars", descending: true, unknownAs: 0 },
     { field: "my-plugin.ratedAt", descending: true, unknownAs: 0 },
@@ -133,7 +135,7 @@ function registerOnBothLines(
 ) {
   return register({
     name: "my-plugin",
-    apiRange: ">=4.0.0 <5.0.0 || >=5.0.0-0 <6.0.0",
+    apiRange: ">=4.0.0 <5.0.0 || >=5.0.0 <6.0.0",
     onMount(api) {
       const major: number = api.version;
       if (major === 4) mountOn4(api as unknown as Api4);
