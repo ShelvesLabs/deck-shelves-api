@@ -63,7 +63,7 @@ export interface DeckShelvesPublicAPI
  *  ```ts
  *  const integration: DeckShelvesIntegration = {
  *    name: "my-plugin",
- *    apiRange: ">=5.0.0-0 <6.0.0",
+ *    apiRange: ">=5.0.0 <6.0.0",
  *    onMount(api) {
  *      api.registerSearchProvider({ id: "my-plugin", displayName: "Mine", search: () => [] });
  *    },
@@ -80,9 +80,8 @@ export interface DeckShelvesIntegration {
    *  Deck Shelves mounts it only when its contract version is in range. `register` fills in its
    *  own when this is left out.
    *
-   *  While Deck Shelves' core is a pre-release, such as `5.0.0-rc.1`, a range accepts it only if
-   *  it names a pre-release: use `>=5.0.0-0 <6.0.0`, or leave the range out. `>=5.0.0 <6.0.0`
-   *  refuses it. */
+   *  A pre-release contract, such as `5.1.0-rc.1`, is in range only when the range names a
+   *  pre-release of the same version, as `>=5.1.0-0 <6.0.0` does. */
   apiRange?: string;
   /** Called each time Deck Shelves starts with the integration accepted, with an API that
    *  belongs to this mount. If it throws or rejects, what it registered is released. */

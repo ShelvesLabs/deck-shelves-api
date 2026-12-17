@@ -8,7 +8,6 @@
 
 [![CI](https://github.com/shelveslabs/deck-shelves-api/actions/workflows/ci.yml/badge.svg)](https://github.com/shelveslabs/deck-shelves-api/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/@deck-shelves/api?logo=npm&color=cb3837)](https://www.npmjs.com/package/@deck-shelves/api)
-[![npm next](https://img.shields.io/npm/v/@deck-shelves/api/next?label=next&logo=npm&color=cb3837)](https://www.npmjs.com/package/@deck-shelves/api/v/next)
 [![Types](https://img.shields.io/npm/types/@deck-shelves/api?logo=typescript&logoColor=white)](src/types.ts)
 [![License](https://img.shields.io/npm/l/@deck-shelves/api?color=blue)](LICENSE)
 
@@ -24,7 +23,7 @@ Plugins register shelf sources, data providers with typed fields, order provider
 pnpm add @deck-shelves/api   # or npm install / yarn add
 ```
 
-The 5.0 contract installs from the `next` tag: `pnpm add @deck-shelves/api@next`. Once 5.0.0 is the `latest` release, the plain install gives it too. Coming from 4.x, read [MIGRATING.md](MIGRATING.md) first.
+Coming from 4.x, read [MIGRATING.md](MIGRATING.md) first.
 
 The package has no runtime dependencies and ships ESM and CJS builds, each with its type declarations.
 
@@ -85,7 +84,7 @@ The user can then keep a shelf of the games whose `lengths.story` is under 10 ho
 
 ## Versions
 
-The contract is versioned apart from Deck Shelves: an additive change raises its minor, a breaking one its major. An integration states the contract versions it works with in `apiRange`, such as `">=5.0.0 <6.0.0"`, and Deck Shelves mounts it only when its own contract version is in range; one out of range is listed as refused in its diagnostics, with nothing registered. While Deck Shelves' core is a pre-release, such as `5.0.0-rc.1`, a range accepts it only if it names a pre-release: write `>=5.0.0-0 <6.0.0`, or leave the range out, since `>=5.0.0 <6.0.0` refuses it. Without an `apiRange`, `register` fills in this package's: from its version up to the next major. Inside the range, feature-detect members newer than its lower bound. `getEnvironment()` gives the running contract's `contractVersion`.
+The contract is versioned apart from Deck Shelves: an additive change raises its minor, a breaking one its major. An integration states the contract versions it works with in `apiRange`, such as `">=5.0.0 <6.0.0"`, and Deck Shelves mounts it only when its own contract version is in range; one out of range is listed as refused in its diagnostics, with nothing registered. A pre-release contract, such as `5.1.0-rc.1`, is in range only when the range names a pre-release of the same version, as `>=5.1.0-0 <6.0.0` does. Without an `apiRange`, `register` fills in this package's: from its version up to the next major. Inside the range, feature-detect members newer than its lower bound. `getEnvironment()` gives the running contract's `contractVersion`.
 
 ## Migrating from 4.x
 
@@ -132,7 +131,7 @@ The message is for logs; pick your own text by `code` if you show something to t
 | Settings, environment | — | `getSettingsSnapshot`, `getEnvironment` | `subscribeSettingsSnapshot` |
 | Built-in catalogs | — | `listTriggerCatalog`, `listShelfTemplates`, `listShortcuts`, `listKeyboardShortcuts` | — |
 
-The full surface is `DeckShelvesPublicAPI`. A condition is a filter condition (`{ filter, options }`), a field condition (`{ field, operator, value }`, with the operators of the field's type in `FieldOperators`) or a group of them; a sort key is one an alias defines, a field offered for sorts, an order provider's id, or `manual`, `random` or `source_order`. A data provider's `aliases` say, as data, how a filter type reads as conditions on its fields (`FilterAlias`), how a sort key orders by them (`SortAlias`) and how a visibility or trigger rule kind reads as conditions on its device fields and the clock (`RuleAlias`). A group in an alias (`AliasGroup`) passes when all, any, a weighted share or a count of its conditions pass: `{ match: "count", atLeast: 2, conditions }` over three conditions is at least two of three. Deck Shelves' own filter types, sort keys and rule kinds are aliases of the same shapes, and a plugin's earlier filter types become aliases too. A history provider declares its metrics (a count, a duration, a ratio, a ranking, a series or a distribution, each with the account scopes it answers) and answers a `PeriodQuery`, a half-open span in milliseconds since the epoch with an IANA time zone, with a `HistoryResult` per metric: `known` or `partial` with a value of the metric's kind and the spans it covers, or `unknown`, `unavailable` or `error` without one. Deck Shelves' own history is a provider of the same shape. Context providers, widgets and shelf renderers are registered and listed, and have no effect yet. Besides `register`, the package exports `onReady(cb)` and `onTeardown(cb)`, each with an optional `{ onError }`, and `getApi()` and `isReady()` for short-lived scripts.
+The full surface is `DeckShelvesPublicAPI`. A condition is a filter condition (`{ filter, options }`), a field condition (`{ field, operator, value }`, with the operators of the field's type in `FieldOperators`) or a group of them; a sort key is one an alias defines, a field offered for sorts, an order provider's id, or `manual`, `random` or `source_order`. A data provider's `aliases` say, as data, how a filter type reads as conditions on its fields (`FilterAlias`), how a sort key orders by them (`SortAlias`) and how a visibility or trigger rule kind reads as conditions on its device fields and the clock (`RuleAlias`); a filter or sort alias may carry a `displayName`, which the editor shows in place of its id. A group in an alias (`AliasGroup`) passes when all, any, a weighted share or a count of its conditions pass: `{ match: "count", atLeast: 2, conditions }` over three conditions is at least two of three. Deck Shelves' own filter types, sort keys and rule kinds are aliases of the same shapes, and a plugin's earlier filter types become aliases too. A history provider declares its metrics (a count, a duration, a ratio, a ranking, a series or a distribution, each with the account scopes it answers) and answers a `PeriodQuery`, a half-open span in milliseconds since the epoch with an IANA time zone, with a `HistoryResult` per metric: `known` or `partial` with a value of the metric's kind and the spans it covers, or `unknown`, `unavailable` or `error` without one. Deck Shelves' own history is a provider of the same shape. Context providers, widgets and shelf renderers are registered and listed, and have no effect yet. Besides `register`, the package exports `onReady(cb)` and `onTeardown(cb)`, each with an optional `{ onError }`, and `getApi()` and `isReady()` for short-lived scripts.
 
 ## Development
 
