@@ -1,5 +1,6 @@
 // Asset URLs: where each artwork of a game can be loaded from, in order.
 
+/** An artwork of a game; `getAssetUrls` takes one. */
 export type AssetType =
   | "hero"
   | "heroBlur"

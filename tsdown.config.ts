@@ -12,4 +12,5 @@ export default defineConfig({
   clean: true,
   // `.js` / `.cjs` and `.d.ts` / `.d.cts`, as the exports map expects.
   fixedExtension: false,
+  outputOptions: { comments: { legal: true, annotation: true, jsdoc: false } },
 });

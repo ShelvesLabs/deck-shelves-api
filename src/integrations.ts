@@ -6,6 +6,7 @@ import type { Unsubscribe } from "./common";
 export interface IntegrationInfo {
   /** Its key under `integrationsEnabled` in the settings. */
   id: string;
+  /** The name shown wherever the integration is listed. */
   displayName: string;
   /** Whether its plugin or surface is present. */
   installed: boolean;

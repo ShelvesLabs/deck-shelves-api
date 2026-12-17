@@ -9,24 +9,33 @@ export type AccountScope = "signed-in" | "device";
 
 /** A half-open span of time, in milliseconds since the epoch: `from` included, `to` excluded. */
 export interface HistorySpan {
+  /** The start of the span, included. */
   from: number;
+  /** The end of the span, excluded. */
   to: number;
 }
 
+/** One place of a ranking. */
 export interface RankEntry {
   /** An app id in decimal, or another id the metric names. */
   entity: string;
+  /** The entity's value, in the metric's unit. */
   value: number;
   /** From 1. */
   position: number;
 }
 
+/** One value over a span of the period. */
 export interface SeriesPoint extends HistorySpan {
+  /** The value over the span, in the metric's unit. */
   value: number;
 }
 
+/** One bucket of a distribution. */
 export interface DistributionBucket {
+  /** The bucket's name, as display text. */
   label: string;
+  /** The bucket's value, in the metric's unit. */
   value: number;
 }
 
@@ -41,6 +50,8 @@ interface ValueOfKind {
   distribution: ReadonlyArray<DistributionBucket>;
 }
 
+/** The shape of the value a metric answers: a `count`, a `duration`, a `ratio`, a `rank`, a
+ *  `series` or a `distribution`. */
 export type HistoryMetricKind = keyof ValueOfKind;
 
 /** The value a metric of that kind answers. `0` is a known value. */
@@ -72,7 +83,9 @@ export type HistoryMetric = KindOf & {
 export interface PeriodQuery extends HistorySpan {
   /** An IANA name, such as "America/Sao_Paulo": local days and months are counted in it. */
   timeZone: string;
+  /** The ids of the metrics asked, all of this provider's. */
   metrics: ReadonlyArray<string>;
+  /** Whose history to answer from. */
   scope: AccountScope;
 }
 
@@ -97,6 +110,7 @@ export type HistoryResult<K extends HistoryMetricKind = HistoryMetricKind> = Ans
 
 /** The metrics whose answers changed: left out means all of them. */
 export interface HistoryChange {
+  /** The ids of the metrics; left out means all of them. */
   metrics?: ReadonlyArray<string>;
 }
 
@@ -104,8 +118,11 @@ export interface HistoryChange {
 export interface HistoryProviderDescriptor {
   /** Prefixes every metric id, joined by a dot. */
   id: string;
+  /** The name shown wherever the provider is listed. */
   displayName: string;
+  /** Shown in diagnostics only. */
   version?: string | number;
+  /** Every metric the provider answers. */
   metrics: ReadonlyArray<HistoryMetric>;
   /** Answers every metric asked in one call; `signal` aborts when the answer is no longer
    *  needed. */

@@ -4,7 +4,9 @@ import type { Unsubscribe } from "./common";
 
 /** A saved configuration profile: identity and metadata, without its settings. */
 export interface PublicProfile {
+  /** The profile's id. */
   id: string;
+  /** The name the user gave it. */
   name: string;
   /** When it was saved, in ISO 8601. */
   createdAt: string;

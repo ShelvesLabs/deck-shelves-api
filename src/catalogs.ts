@@ -18,13 +18,17 @@ export interface PublicTriggerKind {
 
 /** A built-in shelf template (see `listShelfTemplates`). */
 export interface PublicShelfTemplate {
+  /** Template id. */
   id: string;
   /** i18n key for the template title. */
   titleKey: string;
   /** "status" | "time" | "platform" | "online". */
   category: string;
+  /** Whether the template needs the online features. */
   requiresOnline: boolean;
+  /** The sort key a shelf made from it starts with. */
   defaultSort?: string;
+  /** The source a shelf made from it gets. */
   source: PublicShelfSource;
 }
 
