@@ -1,6 +1,6 @@
 {
   "name": "@deck-shelves/api",
-  "version": "5.0.0-rc.1",
+  "version": "5.0.0",
   "description": "Deck Shelves data integration API.",
   "type": "module",
   "main": "./dist/index.cjs",
