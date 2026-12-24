@@ -1,4 +1,4 @@
-// Shelf sources, shelves and smart shelves.
+// Shelf sources, shelves and smart shelves, and what a shelf shows.
 
 import type { Unsubscribe } from "./common";
 import type { PublicCondition } from "./filters";
@@ -147,6 +147,48 @@ export interface ContextAwareShelfSourceDescriptor extends ExternalShelfSourceDe
   ): Promise<number[]> | number[];
 }
 
+/** What a shelf shows now, as plain data: one page of its games, under a revision. It is the
+ *  signed-in account's, under the active profile.
+ *
+ *  @since 5.1.0 */
+export interface PublicShelfResult {
+  /** The shelf's id. */
+  shelfId: string;
+  /** Changes when the ids, the total or the state change. */
+  revision: string;
+  /** `ready` with games and `empty` with none; `absent` while a source, a mode, a filter type or
+   *  a sort key the shelf names is not registered; `error` when a provider failed; `loading`
+   *  before the first result; `offline` when the shelf's source could not reach the network. */
+  state: "ready" | "empty" | "absent" | "error" | "loading" | "offline";
+  /** True while Deck Shelves resolves the shelf again and this is the earlier result. */
+  stale: boolean;
+  /** Which of the shelf's games these are: `shown`, the ones it shows, in its order, cut at its
+   *  limit. A later version may add a view: treat one you do not know as not meant for you. */
+  view: "shown";
+  /** The page's app ids, in the shelf's order. */
+  ids: ReadonlyArray<number>;
+  /** Where the page starts among the games shown, from 0. */
+  offset: number;
+  /** How many games the shelf shows, over every page. */
+  count: number;
+  /** How many games the shelf matches before its limit, when its source tells. */
+  total?: number;
+  /** The limit the games were cut at, when the shelf has one. */
+  limit?: number;
+  /** Whether the games shown are every game the shelf matches. */
+  complete: boolean;
+}
+
+/** The page of a shelf's result that a read asks for.
+ *
+ *  @since 5.1.0 */
+export interface PublicShelfResultPage {
+  /** Where the page starts, from 0; 0 when left out. */
+  offset?: number;
+  /** The most games the page holds, from 1 to 100; 100 when left out. */
+  size?: number;
+}
+
 export interface ShelvesApi {
   registerShelfSource(d: ExternalShelfSourceDescriptor): Unsubscribe;
   registerSmartShelfSource(d: SmartShelfSourceDescriptor): Unsubscribe;
@@ -162,4 +204,22 @@ export interface ShelvesApi {
   /** Re-resolves a shelf now, with the same cue as a manual refresh. Context-aware sources
    *  don't need it. No-op for an unknown id. */
   refreshShelf(shelfId: string): void;
+  /** Tells Deck Shelves that a source this mount registered, of any kind, has other games now:
+   *  each shelf on show that uses it, inside a composite too, resolves again, without the cue of
+   *  a manual refresh. No-op for any other id.
+   *
+   *  @since 5.1.0 */
+  refreshShelfSource(sourceId: string): void;
+  /** One page of what a shelf or a smart shelf shows now, the first without `page`. Null when
+   *  Deck Shelves holds no result for the id: it holds one only while a row, an editor's preview
+   *  or `subscribeShelfResult` shows the shelf, and a read never makes it resolve.
+   *
+   *  @since 5.1.0 */
+  getShelfResult(shelfId: string, page?: PublicShelfResultPage): PublicShelfResult | null;
+  /** Keeps a shelf resolved, as a row on show does, and hands `cb` the first page of its result:
+   *  at once when there is one, then whenever its `revision` or `stale` changes. Nothing comes
+   *  while no shelf has the id.
+   *
+   *  @since 5.1.0 */
+  subscribeShelfResult(shelfId: string, cb: (result: PublicShelfResult) => void): Unsubscribe;
 }

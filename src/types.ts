@@ -6,6 +6,8 @@ export type {
   ContextAwareShelfSourceDescriptor,
   ExternalShelfSourceDescriptor,
   PublicShelf,
+  PublicShelfResult,
+  PublicShelfResultPage,
   PublicShelfSource,
   PublicSmartShelf,
   ShelfResolveContext,

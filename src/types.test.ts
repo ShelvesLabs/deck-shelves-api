@@ -66,6 +66,8 @@ import type {
   PublicSavedSmartFilter,
   PublicSettingsSnapshot,
   PublicShelf,
+  PublicShelfResult,
+  PublicShelfResultPage,
   PublicShelfSource,
   PublicShelfTemplate,
   PublicShortcut,
@@ -264,6 +266,55 @@ describe("Deck Shelves public API", () => {
       (cb: (shelves: ReadonlyArray<PublicSmartShelf>) => void) => Unsubscribe
     >();
     expectTypeOf<Api["refreshShelf"]>().toEqualTypeOf<(shelfId: string) => void>();
+  });
+
+  it("declares what a shelf shows and the page a read asks for", () => {
+    expectTypeOf<PublicShelfResult>().toEqualTypeOf<{
+      shelfId: string;
+      revision: string;
+      state: "ready" | "empty" | "absent" | "error" | "loading" | "offline";
+      stale: boolean;
+      view: "shown";
+      ids: ReadonlyArray<number>;
+      offset: number;
+      count: number;
+      total?: number;
+      limit?: number;
+      complete: boolean;
+    }>();
+    expectTypeOf<PublicShelfResultPage>().toEqualTypeOf<{ offset?: number; size?: number }>();
+    expectTypeOf<{ offset: 5; size: 10 }>().toExtend<PublicShelfResultPage>();
+    expectTypeOf<{ offset: "5" }>().not.toExtend<PublicShelfResultPage>();
+  });
+
+  it("takes a result in each state, cut or whole, and under no other view", () => {
+    type Result<State, View = "shown"> = {
+      shelfId: "favorites";
+      revision: "7";
+      state: State;
+      stale: boolean;
+      view: View;
+      ids: [220, 620];
+      offset: 0;
+      count: 2;
+      complete: boolean;
+    };
+    for (const state of ["ready", "empty", "absent", "error", "loading", "offline"] as const) {
+      expectTypeOf<Result<typeof state>>().toExtend<PublicShelfResult>();
+    }
+    expectTypeOf<Result<"ready"> & { total: 30; limit: 20 }>().toExtend<PublicShelfResult>();
+    expectTypeOf<Result<"stale">>().not.toExtend<PublicShelfResult>();
+    expectTypeOf<Result<"ready", "matched">>().not.toExtend<PublicShelfResult>();
+  });
+
+  it("offers the refresh of a source and a shelf's result, read and followed", () => {
+    expectTypeOf<Api["refreshShelfSource"]>().toEqualTypeOf<(sourceId: string) => void>();
+    expectTypeOf<Api["getShelfResult"]>().toEqualTypeOf<
+      (shelfId: string, page?: PublicShelfResultPage) => PublicShelfResult | null
+    >();
+    expectTypeOf<Api["subscribeShelfResult"]>().toEqualTypeOf<
+      (shelfId: string, cb: (result: PublicShelfResult) => void) => Unsubscribe
+    >();
   });
 
   it("declares the three kinds of condition and the saved filters", () => {

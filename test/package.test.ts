@@ -70,6 +70,8 @@ const PUBLIC_NAMES = [
   "PublicSavedSmartFilter",
   "PublicSettingsSnapshot",
   "PublicShelf",
+  "PublicShelfResult",
+  "PublicShelfResultPage",
   "PublicShelfSource",
   "PublicShelfTemplate",
   "PublicShortcut",
