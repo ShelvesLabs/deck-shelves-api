@@ -46,26 +46,25 @@ const off = register({
     });
 
     api.registerDataProvider({
-      id: "lengths",
-      displayName: "Game lengths",
+      id: "club",
+      displayName: "Game club",
       fields: [
         {
-          id: "lengths.story",
+          id: "club.place",
           scope: "game",
-          type: "duration",
-          unit: "hours",
-          displayName: "Story length",
+          type: "number",
+          displayName: "Club place",
           uses: ["filter", "sort"],
           dependsOnAccount: false,
         },
       ],
       async resolve(query, signal) {
-        const hours = await fetchLengths(query.entities, signal); // app id -> hours
+        const places = await fetchPlaces(query.entities, signal); // app id -> place on the list
         const cells: Record<string, Record<string, DataCell>> = {};
         for (const id of query.entities) {
-          const story = hours[id];
+          const place = places[id];
           cells[id] = {
-            "lengths.story": story === undefined ? { known: false } : { known: true, value: story },
+            "club.place": place === undefined ? { known: false } : { known: true, value: place },
           };
         }
         return { cells, complete: true };
@@ -80,7 +79,7 @@ const off = register({
 // Call off() when your plugin unloads.
 ```
 
-The user can then keep a shelf of the games whose `lengths.story` is under 10 hours, or sort a shelf by it. `register` works whether Deck Shelves loaded before or after your module: if it is not there yet, the integration waits in a queue and is registered on the `deck-shelves:ready` event. `off()` cancels it in either case.
+The user can then keep a shelf of the games in the club's first ten places, or sort a shelf by `club.place`. `register` works whether Deck Shelves loaded before or after your module: if it is not there yet, the integration waits in a queue and is registered on the `deck-shelves:ready` event. `off()` cancels it in either case.
 
 ## Versions
 
