@@ -154,6 +154,7 @@ describe("Deck Shelves public API", () => {
       hidden: boolean;
       source: PublicShelfSource;
       limit?: number;
+      unlimited?: boolean;
       sort?: string | string[];
       sortReverse?: boolean | boolean[];
     }>();
@@ -190,6 +191,15 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<ContextAwareShelfSourceDescriptor["context"]>().toEqualTypeOf<
       { requiresFocusedApp?: boolean } | undefined
     >();
+  });
+
+  it("lets a shelf, and no smart shelf, show every game of its result", () => {
+    type Shelf = Pick<PublicShelf, "id" | "title" | "enabled" | "hidden" | "source">;
+    expectTypeOf<PublicShelf["unlimited"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<PublicSmartShelf>().not.toHaveProperty("unlimited");
+    expectTypeOf<Shelf & { limit: 20; unlimited: true }>().toExtend<PublicShelf>();
+    expectTypeOf<Shelf>().toExtend<PublicShelf>();
+    expectTypeOf<Shelf & { unlimited: 1 }>().not.toExtend<PublicShelf>();
   });
 
   it("gives a composite a joined-result condition, and each source its own pick", () => {
