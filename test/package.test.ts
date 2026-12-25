@@ -10,6 +10,10 @@ import { afterEach, describe, expect, it } from "vitest";
 const root = join(import.meta.dirname, "..");
 const dist = join(root, "dist");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+// The declarations 5.0.0 was published with, without their comments, and a plugin written
+// against them.
+const API_5_0 = "test/fixtures/api-5.0.d.ts";
+const PLUGIN_5_0 = "test/fixtures/plugin-5.0.ts";
 
 const PUBLIC_NAMES = [
   "AccountScope",
@@ -110,6 +114,22 @@ function exportedNames(declarations: string): string[] {
     .sort();
 }
 
+// What the compiler says of the 5.0 plugin when the package's name resolves to `declarations`.
+function pluginProblems(declarations: string): string[] {
+  const program = ts.createProgram([join(root, PLUGIN_5_0)], {
+    noEmit: true,
+    strict: true,
+    target: ts.ScriptTarget.ES2020,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    types: [],
+    paths: { [pkg.name]: [join(root, declarations)] },
+  });
+  return ts
+    .getPreEmitDiagnostics(program)
+    .map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
+}
+
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
@@ -158,4 +178,16 @@ describe("the built package", () => {
       expect(readFileSync(file, "utf8")).not.toContain("@deprecated");
     }
   });
+
+  it.each(["index.d.ts", "index.d.cts"])("%s still exports every name of 5.0", (file) => {
+    const names = exportedNames(join(dist, file));
+    expect(names).toEqual(expect.arrayContaining(exportedNames(join(root, API_5_0))));
+  });
+
+  it.each([API_5_0, "dist/index.d.ts", "dist/index.d.cts"])(
+    "compiles a plugin written for 5.0, as it was, against %s",
+    (declarations) => {
+      expect(pluginProblems(declarations)).toEqual([]);
+    },
+  );
 });

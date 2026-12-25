@@ -15,6 +15,7 @@ import type { SettingsApi } from "./settings";
 import type { ShelvesApi } from "./shelves";
 import type { SideMenuApi } from "./side-menu";
 import type { SortingApi } from "./sorting";
+import type * as Contract50 from "../test/fixtures/api-5.0";
 import type { onReady, onTeardown, register } from "./index";
 import type {
   AccountScope,
@@ -93,6 +94,11 @@ import type {
 // (no type-checking) would miss. The helpers below are never called; only their types matter.
 
 type Api = DeckShelvesPublicAPI;
+type Api50 = Contract50.DeckShelvesPublicAPI;
+// What each member takes and what it gives, apart: a method's parameters compare loosely, so a
+// narrower one would pass when the contracts are compared whole.
+type Taken<A> = { [K in keyof A]: A[K] extends (...args: infer P) => unknown ? P : never };
+type Given<A> = { [K in keyof A]: A[K] extends (...args: never[]) => infer R ? R : A[K] };
 type Ids = Promise<number[]> | number[];
 type Composite = Extract<PublicShelfSource, { type: "composite" }>;
 type Entry = Composite["sources"][number];
@@ -1311,5 +1317,17 @@ describe("Deck Shelves public API", () => {
       expectTypeOf(shelf.sort).toEqualTypeOf<string | string[] | undefined>();
       expectTypeOf(shelf.sortReverse).toEqualTypeOf<boolean | boolean[] | undefined>();
     }
+  });
+
+  it("takes and gives, member by member, what contract 5.0 declared", () => {
+    expectTypeOf<Api>().toExtend<Api50>();
+    expectTypeOf<Taken<Api50>>().toExtend<Pick<Taken<Api>, keyof Api50>>();
+    expectTypeOf<Pick<Given<Api>, keyof Api50>>().toExtend<Given<Api50>>();
+    expectTypeOf<DeckShelvesGlobal>().toExtend<Contract50.DeckShelvesGlobal>();
+  });
+
+  it("registers an integration typed for 5.0 through the same five functions", () => {
+    expectTypeOf<Contract50.DeckShelvesIntegration>().toExtend<DeckShelvesIntegration>();
+    expectTypeOf<typeof import("./index")>().toExtend<typeof Contract50>();
   });
 });
