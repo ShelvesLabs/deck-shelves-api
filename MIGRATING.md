@@ -365,6 +365,27 @@ accepts 5.1, Deck Shelves mounts it as before, and every member it calls answers
 
 `refreshShelf` stays, for the plugin that means one shelf.
 
+### Following a shelf's result
+
+`subscribeShelfResult` calls back twice when a shelf's games change: with the earlier result, now
+`stale`, once the shelf starts to resolve again, and then with the new one. A plugin that shows only
+settled results skips the first:
+
+```ts
+function followSettled(
+  api: DeckShelvesPublicAPI,
+  shelfId: string,
+  show: (ids: ReadonlyArray<number>) => void,
+) {
+  return api.subscribeShelfResult(shelfId, (result) => {
+    if (!result.stale) show(result.ids);
+  });
+}
+```
+
+While the user has the integration turned off, nothing comes, `getShelfResult` gives `null` and
+`refreshShelfSource` does nothing. The subscription takes up again when it is turned back on.
+
 ### Supporting both versions
 
 A plugin that installs 5.1 and leaves `apiRange` out asks for 5.1: `register` fills in the range

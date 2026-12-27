@@ -163,7 +163,8 @@ export interface PublicShelfResult {
   revision: string;
   /** `ready` with games and `empty` with none; `absent` while a source, a mode, a filter type or
    *  a sort key the shelf names is not registered; `error` when a provider failed; `loading`
-   *  before the first result; `offline` when the shelf's source could not reach the network. */
+   *  while the data the shelf reads is still loading; `offline` when the shelf's source could not
+   *  reach the network. */
   state: "ready" | "empty" | "absent" | "error" | "loading" | "offline";
   /** True while Deck Shelves resolves the shelf again and this is the earlier result. */
   stale: boolean;
@@ -211,19 +212,23 @@ export interface ShelvesApi {
   refreshShelf(shelfId: string): void;
   /** Tells Deck Shelves that a source this mount registered, of any kind, has other games now:
    *  each shelf on show that uses it, inside a composite too, resolves again, without the cue of
-   *  a manual refresh. No-op for any other id.
+   *  a manual refresh. No-op for any other id, and while the user has the integration turned
+   *  off.
    *
    *  @since 5.1.0 */
   refreshShelfSource(sourceId: string): void;
   /** One page of what a shelf or a smart shelf shows now, the first without `page`. Null when
-   *  Deck Shelves holds no result for the id: it holds one only while a row, an editor's preview
-   *  or `subscribeShelfResult` shows the shelf, and a read never makes it resolve.
+   *  Deck Shelves holds no result for the id: it holds one only while a row or
+   *  `subscribeShelfResult` shows the shelf, and a read never makes it resolve. Null too while the
+   *  user has the integration turned off.
    *
    *  @since 5.1.0 */
   getShelfResult(shelfId: string, page?: PublicShelfResultPage): PublicShelfResult | null;
   /** Keeps a shelf resolved, as a row on show does, and hands `cb` the first page of its result:
-   *  at once when there is one, then whenever its `revision` or `stale` changes. Nothing comes
-   *  while no shelf has the id.
+   *  at once when there is one, then whenever its `revision` or `stale` changes. A change comes as
+   *  two calls: the earlier result with `stale` true, then the new one. Nothing comes while no
+   *  shelf has the id, or while the user has the integration turned off; the subscription takes up
+   *  again when it is turned back on.
    *
    *  @since 5.1.0 */
   subscribeShelfResult(shelfId: string, cb: (result: PublicShelfResult) => void): Unsubscribe;

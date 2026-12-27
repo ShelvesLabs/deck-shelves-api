@@ -10,6 +10,7 @@ import type {
   ExternalSavedFilterDescriptor,
   FilterAlias,
   PublicShelf,
+  PublicShelfResult,
   SortAlias,
 } from "./types";
 
@@ -145,6 +146,16 @@ function registerOnBothLines(
   });
 }
 
+function followSettled(
+  api: DeckShelvesPublicAPI,
+  shelfId: string,
+  show: (ids: ReadonlyArray<number>) => void,
+) {
+  return api.subscribeShelfResult(shelfId, (result) => {
+    if (!result.stale) show(result.ids);
+  });
+}
+
 const PICKS = "my-plugin/picks";
 
 function picksChanged(api: DeckShelvesPublicAPI) {
@@ -161,6 +172,20 @@ function isOnPicks({ source }: PublicShelf) {
 
 function shelfOn(id: string, source: PublicShelf["source"]): PublicShelf {
   return { id, title: id, enabled: true, hidden: false, source };
+}
+
+function resultWith(ids: number[], stale: boolean): PublicShelfResult {
+  return {
+    shelfId: "picks",
+    revision: ids.join(),
+    state: "ready",
+    stale,
+    view: "shown",
+    ids,
+    offset: 0,
+    count: ids.length,
+    complete: true,
+  };
 }
 
 // What a running Deck Shelves of either line hands its integrations: the global of 3.4.x has no
@@ -204,6 +229,22 @@ describe("the migration guide's examples", () => {
     expectTypeOf([playedWithinDays, closestToCompletion]).toExtend<
       ReadonlyArray<FilterAlias | SortAlias>
     >();
+  });
+
+  it("shows only the settled results of the shelf it follows", () => {
+    const api = {
+      subscribeShelfResult(_shelfId: string, cb: (result: PublicShelfResult) => void) {
+        cb(resultWith([220], false));
+        cb(resultWith([220], true));
+        cb(resultWith([620, 220], false));
+        return () => {};
+      },
+    } as unknown as DeckShelvesPublicAPI;
+    const show = vi.fn<(ids: ReadonlyArray<number>) => void>();
+
+    followSettled(api, "picks", show);
+
+    expect(show.mock.calls).toEqual([[[220]], [[620, 220]]]);
   });
 
   it("refreshes its source on 5.1, and each shelf on it on 5.0", () => {
