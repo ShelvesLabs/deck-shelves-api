@@ -9,10 +9,11 @@ import type {
   DeckShelvesPublicAPI,
   ExternalSavedFilterDescriptor,
   FilterAlias,
+  PublicShelf,
   SortAlias,
 } from "./types";
 
-// The 5.0 examples of MIGRATING.md, written as the guide shows them, so it keeps compiling.
+// The examples of MIGRATING.md, written as the guide shows them, so it keeps compiling.
 
 type Api4 = { readonly version: 4 }; // the 4.x package's types stand in here
 
@@ -144,6 +145,24 @@ function registerOnBothLines(
   });
 }
 
+const PICKS = "my-plugin/picks";
+
+function picksChanged(api: DeckShelvesPublicAPI) {
+  if (api.refreshShelfSource) return api.refreshShelfSource(PICKS);
+  // Contract 5.0: refresh each shelf on the source.
+  for (const shelf of api.getShelves()) {
+    if (isOnPicks(shelf)) api.refreshShelf(shelf.id);
+  }
+}
+
+function isOnPicks({ source }: PublicShelf) {
+  return source.type === "external" && source.sourceId === PICKS;
+}
+
+function shelfOn(id: string, source: PublicShelf["source"]): PublicShelf {
+  return { id, title: id, enabled: true, hidden: false, source };
+}
+
 // What a running Deck Shelves of either line hands its integrations: the global of 3.4.x has no
 // contract version text and reads no range.
 function installDeckShelves(major: number) {
@@ -185,6 +204,22 @@ describe("the migration guide's examples", () => {
     expectTypeOf([playedWithinDays, closestToCompletion]).toExtend<
       ReadonlyArray<FilterAlias | SortAlias>
     >();
+  });
+
+  it("refreshes its source on 5.1, and each shelf on it on 5.0", () => {
+    const shelves = [
+      shelfOn("on-picks", { type: "external", sourceId: PICKS }),
+      shelfOn("favorites", { type: "collection", collectionId: "favorite" }),
+    ];
+    const refreshShelf = vi.fn<(shelfId: string) => void>();
+    const refreshShelfSource = vi.fn<(sourceId: string) => void>();
+    const on50 = { getShelves: () => shelves, refreshShelf } as unknown as DeckShelvesPublicAPI;
+
+    picksChanged(on50);
+    picksChanged({ ...on50, refreshShelfSource });
+
+    expect(refreshShelf.mock.calls).toEqual([["on-picks"]]);
+    expect(refreshShelfSource.mock.calls).toEqual([[PICKS]]);
   });
 
   it.each([4, 5])("mounts the API %i path from one integration", (major) => {

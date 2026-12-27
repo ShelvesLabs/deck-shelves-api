@@ -347,3 +347,51 @@ api.registerSavedFilter({
 - **Untyped metadata.** A field's value is a flag, a number, text or a list of texts.
 - **Two reads about other plugins:** the check for a library tab plugin and the theme toggle of the
   settings snapshot have no replacement.
+
+## From 5.0 to 5.1
+
+Version 5.1 only adds to 5.0. A plugin built with the 5.0 package has nothing to change: its range
+accepts 5.1, Deck Shelves mounts it as before, and every member it calls answers as it did.
+
+### New in 5.1
+
+| Member or type | What it is |
+| --- | --- |
+| `refreshShelfSource(sourceId)` | Tells Deck Shelves that a source the plugin registered has other games now: the shelves on show that use it resolve again, inside a composite too, without the cue of a manual refresh |
+| `getShelfResult(shelfId, page?)` | One page of what a shelf shows now, or `null` when Deck Shelves holds no result for it; a read never makes the shelf resolve |
+| `subscribeShelfResult(shelfId, cb)` | Keeps the shelf resolved and calls back with the first page of its result, each time it changes |
+| `PublicShelfResult`, `PublicShelfResultPage` | What a shelf shows (the app ids in its order, the state, the count, the total when the source tells it, a revision) and the page a read asks for |
+| `PublicShelf.unlimited` | True on a shelf that shows every game of its result; `limit` keeps its value beside it |
+
+`refreshShelf` stays, for the plugin that means one shelf.
+
+### Supporting both versions
+
+A plugin that installs 5.1 and leaves `apiRange` out asks for 5.1: `register` fills in the range
+from the package's own version, and a Deck Shelves on contract 5.0 refuses it. To support both,
+name the range and feature-detect the new members:
+
+```ts
+const PICKS = "my-plugin/picks";
+
+register({
+  name: "my-plugin",
+  apiRange: ">=5.0.0 <6.0.0",
+  onMount(api) {
+    api.registerShelfSource({ id: PICKS, label: "Picks", resolve: (limit) => picks(limit) });
+    onPicksChanged(() => picksChanged(api));
+  },
+});
+
+function picksChanged(api: DeckShelvesPublicAPI) {
+  if (api.refreshShelfSource) return api.refreshShelfSource(PICKS);
+  // Contract 5.0: refresh each shelf on the source.
+  for (const shelf of api.getShelves()) {
+    if (isOnPicks(shelf)) api.refreshShelf(shelf.id);
+  }
+}
+
+function isOnPicks({ source }: PublicShelf) {
+  return source.type === "external" && source.sourceId === PICKS;
+}
+```
