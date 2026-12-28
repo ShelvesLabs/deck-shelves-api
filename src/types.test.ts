@@ -199,13 +199,17 @@ describe("Deck Shelves public API", () => {
     >();
   });
 
-  it("lets a shelf, and no smart shelf, show every game of its result", () => {
+  it("lets a shelf and a smart shelf show every game of their result", () => {
     type Shelf = Pick<PublicShelf, "id" | "title" | "enabled" | "hidden" | "source">;
+    type Smart = Pick<PublicSmartShelf, "id" | "title" | "enabled" | "hidden" | "mode">;
     expectTypeOf<PublicShelf["unlimited"]>().toEqualTypeOf<boolean | undefined>();
-    expectTypeOf<PublicSmartShelf>().not.toHaveProperty("unlimited");
     expectTypeOf<Shelf & { limit: 20; unlimited: true }>().toExtend<PublicShelf>();
     expectTypeOf<Shelf>().toExtend<PublicShelf>();
     expectTypeOf<Shelf & { unlimited: 1 }>().not.toExtend<PublicShelf>();
+    expectTypeOf<PublicSmartShelf["unlimited"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<Smart & { limit: 20; unlimited: true }>().toExtend<PublicSmartShelf>();
+    expectTypeOf<Smart>().toExtend<PublicSmartShelf>();
+    expectTypeOf<Smart & { unlimited: 1 }>().not.toExtend<PublicSmartShelf>();
   });
 
   it("gives a composite a joined-result condition, and each source its own pick", () => {

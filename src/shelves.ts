@@ -71,6 +71,11 @@ export interface PublicSmartShelf {
   hidden: boolean;
   /** The most apps the shelf shows. */
   limit?: number;
+  /** True on a smart shelf that shows every game of its result; `limit` keeps its value beside it
+   *  and is not applied.
+   *
+   *  @since 5.1.0 */
+  unlimited?: boolean;
   /** A sort key, or several applied in turn. */
   sort?: string | string[];
   /** Whether each sort key is descending, or one flag for all of them. */
@@ -179,7 +184,8 @@ export interface PublicShelfResult {
   count: number;
   /** How many games the shelf matches before its limit, when its source tells. */
   total?: number;
-  /** The limit the games were cut at; left out on a shelf with `unlimited` on. */
+  /** The limit the games were cut at; left out on a shelf or a smart shelf with `unlimited`
+   *  on. */
   limit?: number;
   /** Whether the games shown are every game the shelf matches. */
   complete: boolean;

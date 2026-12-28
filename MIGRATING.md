@@ -361,7 +361,7 @@ accepts 5.1, Deck Shelves mounts it as before, and every member it calls answers
 | `getShelfResult(shelfId, page?)` | One page of what a shelf shows now, or `null` when Deck Shelves holds no result for it; a read never makes the shelf resolve |
 | `subscribeShelfResult(shelfId, cb)` | Keeps the shelf resolved and calls back with the first page of its result, each time it changes |
 | `PublicShelfResult`, `PublicShelfResultPage` | What a shelf shows (the app ids in its order, the state, the count, the total when the source tells it, a revision) and the page a read asks for |
-| `PublicShelf.unlimited` | True on a shelf that shows every game of its result; `limit` keeps its value beside it |
+| `PublicShelf.unlimited`, `PublicSmartShelf.unlimited` | True on a shelf or a smart shelf that shows every game of its result; `limit` keeps its value beside it |
 
 `refreshShelf` stays, for the plugin that means one shelf.
 
