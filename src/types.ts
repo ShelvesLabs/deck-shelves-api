@@ -57,6 +57,7 @@ export type {
   HistoryResult,
   HistorySpan,
   HistoryValue,
+  OfficialSemantic,
   PeriodQuery,
   RankEntry,
   SeriesPoint,

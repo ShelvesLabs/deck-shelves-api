@@ -65,6 +65,40 @@ type KindOf =
     }
   | { kind: "duration"; unit: "seconds" | "minutes" | "hours" };
 
+/** The official meanings of a metric. Deck Shelves' yearly recap shows a plugin's metric only when
+ *  its `semantic` is one of these.
+ *
+ *  - `play.sessions`: how many sessions;
+ *  - `play.activeTime`: the time actively played;
+ *  - `play.activeDays`: how many days with play;
+ *  - `play.longestStreak`: the most days in a row with play;
+ *  - `play.hourOfDay`: play over the 24 hours of the day;
+ *  - `play.devices`: how many devices;
+ *  - `play.achievements` and `play.completions`: achievements and completions;
+ *  - `play.topGames`: the games ranked by active time;
+ *  - `library.genres`: games by genre;
+ *  - `library.stores`: games by store.
+ *
+ *  @since 5.1.0 */
+export const OFFICIAL_SEMANTICS = [
+  "play.sessions",
+  "play.activeTime",
+  "play.activeDays",
+  "play.longestStreak",
+  "play.hourOfDay",
+  "play.devices",
+  "play.achievements",
+  "play.completions",
+  "play.topGames",
+  "library.genres",
+  "library.stores",
+] as const;
+
+/** The id of one of the {@link OFFICIAL_SEMANTICS}.
+ *
+ *  @since 5.1.0 */
+export type OfficialSemantic = (typeof OFFICIAL_SEMANTICS)[number];
+
 /** One thing a history provider can answer about a period. */
 export type HistoryMetric = KindOf & {
   /** `<provider id>.<name>`. */
@@ -73,7 +107,8 @@ export type HistoryMetric = KindOf & {
   /** Rises when the metric's meaning or shape changes, so a kept answer is not read as a new
    *  one. */
   schemaVersion: number;
-  /** An official meaning Deck Shelves lists, such as `play.sessions`. */
+  /** An official meaning Deck Shelves lists, such as `play.sessions`: one of
+   *  {@link OFFICIAL_SEMANTICS}, or one a later version adds. */
   semantic?: string;
   /** The account scopes the provider answers this metric for. */
   scopes: ReadonlyArray<AccountScope>;

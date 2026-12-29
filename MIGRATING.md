@@ -364,6 +364,7 @@ accepts 5.1, Deck Shelves mounts it as before, and every member it calls answers
 | `PublicShelf.unlimited`, `PublicSmartShelf.unlimited` | True on a shelf or a smart shelf that shows every game of its result; `limit` keeps its value beside it |
 | `ExternalShelfSourceDescriptor.parameters`, `ShelfSourceParameter`, `ShelfSourceParameterValue` | What the user sets on each shelf over a plain or context-aware source; `resolve` gets the values as `params` |
 | `params` on an external `PublicShelfSource` | The values the user set on that shelf, by name |
+| `OFFICIAL_SEMANTICS`, `OfficialSemantic` | The official meanings a history metric's `semantic` may name, as a list in the package, and the type of one id |
 
 `refreshShelf` stays, for the plugin that means one shelf.
 
@@ -421,6 +422,24 @@ const topPicks: ExternalShelfSourceDescriptor = {
 ```
 
 A smart shelf source keeps `paramMeta` and `defaultParams`, with numbers only.
+
+### Official semantics
+
+A history metric's `semantic` says what it measures. Deck Shelves' yearly recap shows a plugin's
+metric only when its `semantic` is one of these, which the package now exports as
+`OFFICIAL_SEMANTICS`. `semantic` stays text, so a metric written for 5.0 needs no change.
+
+| Id | Meaning |
+| --- | --- |
+| `play.sessions` | How many sessions |
+| `play.activeTime` | The time actively played |
+| `play.activeDays` | How many days with play |
+| `play.longestStreak` | The most days in a row with play |
+| `play.hourOfDay` | Play over the 24 hours of the day |
+| `play.devices` | How many devices |
+| `play.achievements`, `play.completions` | Achievements and completions |
+| `play.topGames` | The games ranked by active time |
+| `library.genres`, `library.stores` | Games by genre and by store |
 
 ### Supporting both versions
 

@@ -16,7 +16,7 @@ import type { ShelvesApi } from "./shelves";
 import type { SideMenuApi } from "./side-menu";
 import type { SortingApi } from "./sorting";
 import type * as Contract50 from "../test/fixtures/api-5.0";
-import type { onReady, onTeardown, register } from "./index";
+import type { OFFICIAL_SEMANTICS, onReady, onTeardown, register } from "./index";
 import type {
   AccountScope,
   AssetType,
@@ -54,6 +54,7 @@ import type {
   ImportHandlerDescriptor,
   ImportTarget,
   IntegrationInfo,
+  OfficialSemantic,
   OrderProviderDescriptor,
   ParsedImport,
   PeriodQuery,
@@ -1180,6 +1181,9 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<
       Omit<Named, "scopes"> & { kind: "count"; unit: "x"; scopes: ["signed-in", "device"] }
     >().toExtend<HistoryMetric>();
+    expectTypeOf<
+      Named & { kind: "count"; unit: "meetings"; semantic: "club.meetings" }
+    >().toExtend<HistoryMetric>();
     expectTypeOf<HistoryMetric["semantic"]>().toEqualTypeOf<string | undefined>();
     expectTypeOf<HistoryMetric["scopes"]>().toEqualTypeOf<ReadonlyArray<AccountScope>>();
 
@@ -1267,6 +1271,14 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<Api["registerHistoryProvider"]>()
       .parameter(0)
       .toEqualTypeOf<HistoryProviderDescriptor>();
+  });
+
+  it("lists the official semantics as read-only ids", () => {
+    expectTypeOf<OfficialSemantic>().toExtend<string>();
+    expectTypeOf<"play.topGames">().toExtend<OfficialSemantic>();
+    expectTypeOf<"play.longestSession">().not.toExtend<OfficialSemantic>();
+    expectTypeOf<typeof OFFICIAL_SEMANTICS>().toExtend<ReadonlyArray<OfficialSemantic>>();
+    expectTypeOf<typeof OFFICIAL_SEMANTICS>().not.toExtend<OfficialSemantic[]>();
   });
 
   it("offers the translations member", () => {
