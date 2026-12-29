@@ -45,7 +45,14 @@ export type PublicShelfSource =
   | { type: "collection"; collectionId: string }
   | { type: "tab"; tab: string }
   | { type: "filter"; filter?: { sort?: string; condition?: PublicCondition } }
-  | { type: "external"; sourceId: string }
+  | {
+      type: "external";
+      sourceId: string;
+      /** The values the user set for the source's parameters, by name.
+       *
+       *  @since 5.1.0 */
+      params?: Readonly<Record<string, ShelfSourceParameterValue>>;
+    }
   | { type: "smart"; mode: string; smartParams?: Record<string, number> }
   | { type: "wishlist" }
   | { type: "store" }
@@ -84,6 +91,53 @@ export interface PublicSmartShelf {
   smartParams?: Record<string, number>;
 }
 
+/** A value of a {@link ShelfSourceParameter}: a flag, a number, text, or the texts of a set.
+ *
+ *  @since 5.1.0 */
+export type ShelfSourceParameterValue = boolean | number | string | ReadonlyArray<string>;
+
+/** A value the user sets on each shelf over a source. It is declared as data: Deck Shelves draws
+ *  its row in the editor, keeps the value with the shelf and hands it to `resolve`.
+ *
+ *  @since 5.1.0 */
+export type ShelfSourceParameter = {
+  /** The key of the value in `params`, unique in the source: 1 to 40 characters. */
+  name: string;
+  /** The name shown for the parameter. A text registered under `integration_<source id>.<name>`
+   *  translates it, and one under `integration_<source id>.<name>.<value>` a value of an `enum` or
+   *  a `set`. */
+  label: string;
+} & (
+  | { type: "boolean"; default: boolean }
+  | {
+      type: "number";
+      min: number;
+      max: number;
+      step: number;
+      /** Display text, such as "games". */
+      unit?: string;
+      default: number;
+    }
+  | {
+      type: "enum";
+      /** 1 to 32 distinct texts of up to 64 characters. */
+      values: ReadonlyArray<string>;
+      default: string;
+    }
+  | {
+      type: "string";
+      /** The most characters the text takes, from 1 to 256; 256 when left out. */
+      maxLength?: number;
+      default: string;
+    }
+  | {
+      type: "set";
+      /** 1 to 32 distinct texts of up to 64 characters. */
+      values: ReadonlyArray<string>;
+      default: ReadonlyArray<string>;
+    }
+);
+
 /** A shelf source a plugin offers: `resolve` returns up to `limit` app ids. */
 export interface ExternalShelfSourceDescriptor {
   /** The source's id, unique among shelf sources. */
@@ -94,8 +148,18 @@ export interface ExternalShelfSourceDescriptor {
   displayName?: string;
   /** Shown in diagnostics only. */
   version?: string | number;
-  /** Up to `limit` app ids, in the order the shelf shows them. */
-  resolve(limit: number): Promise<number[]> | number[];
+  /** What the user sets on each shelf over the source, in the order the editor shows it: up to 16
+   *  parameters.
+   *
+   *  @since 5.1.0 */
+  parameters?: ReadonlyArray<ShelfSourceParameter>;
+  /** Up to `limit` app ids, in the order the shelf shows them. Since contract 5.1, `params` holds a
+   *  value for each parameter the source declares, by name: the one kept with the shelf when the
+   *  parameter takes it, else its default. Contract 5.0 passes the limit alone. */
+  resolve(
+    limit: number,
+    params?: Readonly<Record<string, ShelfSourceParameterValue>>,
+  ): Promise<number[]> | number[];
 }
 
 /** A smart shelf mode a plugin offers, with numeric parameters the user tunes. */
@@ -146,7 +210,8 @@ export interface ContextAwareShelfSourceDescriptor extends ExternalShelfSourceDe
     /** When true, Deck Shelves may skip `resolve` while nothing is focused. */
     requiresFocusedApp?: boolean;
   };
-  /** Call-compatible with `resolve(limit)`. `signal` aborts when a newer request for the same
+  /** Call-compatible with `resolve(limit)`. `params` holds the values of the source's parameters,
+   *  as for a plain source. `signal` aborts when a newer request for the same
    *  source and shelf supersedes this one; the source should stop and may return a partial
    *  result. */
   resolve(

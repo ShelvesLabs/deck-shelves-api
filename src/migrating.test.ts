@@ -8,6 +8,7 @@ import type {
   DeckShelvesIntegration,
   DeckShelvesPublicAPI,
   ExternalSavedFilterDescriptor,
+  ExternalShelfSourceDescriptor,
   FilterAlias,
   PublicShelf,
   PublicShelfResult,
@@ -156,6 +157,40 @@ function followSettled(
   });
 }
 
+const ratings = [
+  { appid: 220, stars: 5, played: true },
+  { appid: 400, stars: 4, played: false },
+  { appid: 620, stars: 3, played: false },
+];
+
+function ratedAtLeast(stars: number, played: boolean): number[] {
+  return ratings
+    .filter((game) => game.stars >= stars && (played || !game.played))
+    .map((game) => game.appid);
+}
+
+const topPicks: ExternalShelfSourceDescriptor = {
+  id: "my-plugin/top-picks",
+  label: "Top picks",
+  parameters: [
+    {
+      name: "stars",
+      label: "Stars, at least",
+      type: "number",
+      min: 1,
+      max: 5,
+      step: 1,
+      default: 4,
+    },
+    { name: "played", label: "Include played games", type: "boolean", default: true },
+  ],
+  resolve(limit, params) {
+    const stars = Number(params?.stars ?? 4);
+    const played = params?.played !== false;
+    return ratedAtLeast(stars, played).slice(0, limit);
+  },
+};
+
 const PICKS = "my-plugin/picks";
 
 function picksChanged(api: DeckShelvesPublicAPI) {
@@ -245,6 +280,11 @@ describe("the migration guide's examples", () => {
     followSettled(api, "picks", show);
 
     expect(show.mock.calls).toEqual([[[220]], [[620, 220]]]);
+  });
+
+  it("resolves with its parameters' values on 5.1, and with the limit alone on 5.0", () => {
+    expect(topPicks.resolve(10, { stars: 3, played: false })).toEqual([400, 620]);
+    expect(topPicks.resolve(10)).toEqual([220, 400]);
   });
 
   it("refreshes its source on 5.1, and each shelf on it on 5.0", () => {

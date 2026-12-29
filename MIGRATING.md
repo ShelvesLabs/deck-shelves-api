@@ -362,6 +362,8 @@ accepts 5.1, Deck Shelves mounts it as before, and every member it calls answers
 | `subscribeShelfResult(shelfId, cb)` | Keeps the shelf resolved and calls back with the first page of its result, each time it changes |
 | `PublicShelfResult`, `PublicShelfResultPage` | What a shelf shows (the app ids in its order, the state, the count, the total when the source tells it, a revision) and the page a read asks for |
 | `PublicShelf.unlimited`, `PublicSmartShelf.unlimited` | True on a shelf or a smart shelf that shows every game of its result; `limit` keeps its value beside it |
+| `ExternalShelfSourceDescriptor.parameters`, `ShelfSourceParameter`, `ShelfSourceParameterValue` | What the user sets on each shelf over a plain or context-aware source; `resolve` gets the values as `params` |
+| `params` on an external `PublicShelfSource` | The values the user set on that shelf, by name |
 
 `refreshShelf` stays, for the plugin that means one shelf.
 
@@ -385,6 +387,40 @@ function followSettled(
 
 While the user has the integration turned off, nothing comes, `getShelfResult` gives `null` and
 `refreshShelfSource` does nothing. The subscription takes up again when it is turned back on.
+
+### Parameters of a source
+
+A parameter is declared as data, one of five types: `boolean`, `number`, `enum`, `string` or `set`.
+Deck Shelves draws its row in the shelf's editor and keeps the value with the shelf; the plugin
+draws nothing. On contract 5.1 `resolve` receives a value for each parameter, by name: the one kept
+with the shelf when the parameter takes it, else its default. Contract 5.0 offers no parameters and
+passes the limit alone, so a source that also accepts 5.0 handles a missing `params`:
+
+```ts
+const topPicks: ExternalShelfSourceDescriptor = {
+  id: "my-plugin/top-picks",
+  label: "Top picks",
+  parameters: [
+    {
+      name: "stars",
+      label: "Stars, at least",
+      type: "number",
+      min: 1,
+      max: 5,
+      step: 1,
+      default: 4,
+    },
+    { name: "played", label: "Include played games", type: "boolean", default: true },
+  ],
+  resolve(limit, params) {
+    const stars = Number(params?.stars ?? 4);
+    const played = params?.played !== false;
+    return ratedAtLeast(stars, played).slice(0, limit);
+  },
+};
+```
+
+A smart shelf source keeps `paramMeta` and `defaultParams`, with numbers only.
 
 ### Supporting both versions
 

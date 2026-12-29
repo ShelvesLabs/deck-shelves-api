@@ -11,6 +11,8 @@ export type {
   PublicShelfSource,
   PublicSmartShelf,
   ShelfResolveContext,
+  ShelfSourceParameter,
+  ShelfSourceParameterValue,
   SmartShelfSourceDescriptor,
 } from "./shelves";
 export type {

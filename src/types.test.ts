@@ -80,6 +80,8 @@ import type {
   SearchProviderDescriptor,
   ShelfRendererDescriptor,
   ShelfResolveContext,
+  ShelfSourceParameter,
+  ShelfSourceParameterValue,
   SideMenuContext,
   SideMenuEntry,
   SideMenuProviderDescriptor,
@@ -100,6 +102,7 @@ type Api50 = Contract50.DeckShelvesPublicAPI;
 type Taken<A> = { [K in keyof A]: A[K] extends (...args: infer P) => unknown ? P : never };
 type Given<A> = { [K in keyof A]: A[K] extends (...args: never[]) => infer R ? R : A[K] };
 type Ids = Promise<number[]> | number[];
+type ParameterValues = Readonly<Record<string, ShelfSourceParameterValue>>;
 type Composite = Extract<PublicShelfSource, { type: "composite" }>;
 type Entry = Composite["sources"][number];
 type Condition<O extends FieldOperator, V> = {
@@ -172,7 +175,7 @@ describe("Deck Shelves public API", () => {
     >();
     expectTypeOf<PublicSmartShelf["mode"]>().toBeString();
     expectTypeOf<ExternalShelfSourceDescriptor["resolve"]>().toEqualTypeOf<
-      (limit: number) => Ids
+      (limit: number, params?: ParameterValues) => Ids
     >();
     expectTypeOf<SmartShelfSourceDescriptor["resolve"]>().toEqualTypeOf<
       (
@@ -210,6 +213,64 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<Smart & { limit: 20; unlimited: true }>().toExtend<PublicSmartShelf>();
     expectTypeOf<Smart>().toExtend<PublicSmartShelf>();
     expectTypeOf<Smart & { unlimited: 1 }>().not.toExtend<PublicSmartShelf>();
+  });
+
+  it("takes a parameter of each type, with its default and what the type declares", () => {
+    type Named<P> = P & { name: "order"; label: "Order" };
+    type Range = { type: "number"; min: 1; max: 10; step: 1 };
+    expectTypeOf<ShelfSourceParameter["type"]>().toEqualTypeOf<
+      "boolean" | "number" | "enum" | "string" | "set"
+    >();
+    expectTypeOf<
+      | Named<{ type: "boolean"; default: false }>
+      | Named<Range & { default: 5 }>
+      | Named<Range & { unit: "games"; default: 5 }>
+      | Named<{ type: "enum"; values: ["newest", "best"]; default: "best" }>
+      | Named<{ type: "string"; default: "" }>
+      | Named<{ type: "string"; maxLength: 20; default: "" }>
+      | Named<{ type: "set"; values: ["newest", "best"]; default: readonly [] }>
+    >().toExtend<ShelfSourceParameter>();
+    expectTypeOf<
+      Named<{ type: "date"; default: "2026-01-01" }>
+    >().not.toExtend<ShelfSourceParameter>();
+    type Numeric = Range & { default: 5 };
+    expectTypeOf<Named<Omit<Numeric, "min">>>().not.toExtend<ShelfSourceParameter>();
+    expectTypeOf<Named<Omit<Numeric, "max">>>().not.toExtend<ShelfSourceParameter>();
+    expectTypeOf<Named<Omit<Numeric, "step">>>().not.toExtend<ShelfSourceParameter>();
+    expectTypeOf<Named<Range>>().not.toExtend<ShelfSourceParameter>();
+    expectTypeOf<ShelfSourceParameter["default"]>().toEqualTypeOf<ShelfSourceParameterValue>();
+    expectTypeOf<Named<{ type: "string"; default: 5 }>>().not.toExtend<ShelfSourceParameter>();
+  });
+
+  it("hands a source's resolve the values of its parameters", () => {
+    type Parameters = ReadonlyArray<ShelfSourceParameter> | undefined;
+    expectTypeOf<ShelfSourceParameterValue>().toEqualTypeOf<
+      boolean | number | string | ReadonlyArray<string>
+    >();
+    expectTypeOf<ExternalShelfSourceDescriptor["parameters"]>().toEqualTypeOf<Parameters>();
+    expectTypeOf<ContextAwareShelfSourceDescriptor["parameters"]>().toEqualTypeOf<Parameters>();
+    expectTypeOf<ExternalShelfSourceDescriptor["resolve"]>().toBeCallableWith(10);
+    expectTypeOf<ExternalShelfSourceDescriptor["resolve"]>().toBeCallableWith(10, {
+      recent: true,
+      places: 5,
+      order: "best",
+      genres: ["puzzle", "racing"],
+    });
+    expectTypeOf<Extract<PublicShelfSource, { type: "external" }>>().toEqualTypeOf<{
+      type: "external";
+      sourceId: string;
+      params?: ParameterValues;
+    }>();
+  });
+
+  it("takes a source written for 5.0 as it was", () => {
+    type Plain50 = Contract50.ExternalShelfSourceDescriptor;
+    type ContextAware50 = Contract50.ContextAwareShelfSourceDescriptor;
+    expectTypeOf<Plain50>().toExtend<ExternalShelfSourceDescriptor>();
+    expectTypeOf<Plain50["resolve"]>().toExtend<ExternalShelfSourceDescriptor["resolve"]>();
+    expectTypeOf<ContextAware50>().toExtend<ContextAwareShelfSourceDescriptor>();
+    expectTypeOf<Contract50.PublicShelfSource>().toExtend<PublicShelfSource>();
+    expectTypeOf<PublicShelfSource>().toExtend<Contract50.PublicShelfSource>();
   });
 
   it("gives a composite a joined-result condition, and each source its own pick", () => {

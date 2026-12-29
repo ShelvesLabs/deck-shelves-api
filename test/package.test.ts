@@ -90,6 +90,8 @@ const PUBLIC_NAMES = [
   "SeriesPoint",
   "ShelfRendererDescriptor",
   "ShelfResolveContext",
+  "ShelfSourceParameter",
+  "ShelfSourceParameterValue",
   "SideMenuContext",
   "SideMenuEntry",
   "SideMenuProviderDescriptor",
