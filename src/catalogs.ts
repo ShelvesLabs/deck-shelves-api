@@ -16,6 +16,30 @@ export interface PublicTriggerKind {
   invertible: boolean;
 }
 
+/** A rule as a shelf stores it in a rule list: its kind, the kind's own options, and `not` for
+ *  the inverse. Among the built-in kinds, `docked` holds with an external display and charging
+ *  at once, and `lowStorage` with the free space of the library's drive at most `below` percent
+ *  (10 by default). Before the reading each needs, it does not hold, its inverse does, and
+ *  neither counts as a profile trigger.
+ *
+ *  @since 5.1.0 */
+export interface PublicRule {
+  /** A kind from `listTriggerCatalog`, or one a plugin's `RuleAlias` defines. */
+  kind: string;
+  /** Holds when the kind does not. */
+  not?: boolean;
+  readonly [option: string]: unknown;
+}
+
+/** When a shelf or a widget shows, comes first or collapses: its rules, joined by `all` or
+ *  `any`.
+ *
+ *  @since 5.1.0 */
+export interface PublicRuleList {
+  mode: "all" | "any";
+  rules: ReadonlyArray<PublicRule>;
+}
+
 /** A built-in shelf template (see `listShelfTemplates`). */
 export interface PublicShelfTemplate {
   /** Template id. */

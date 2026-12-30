@@ -1,6 +1,6 @@
 // Shelf sources, shelves and smart shelves, and what a shelf shows.
 
-import type { Unsubscribe } from "./common";
+import type { Listed, Unsubscribe } from "./common";
 import type { PublicCondition } from "./filters";
 
 /** A shelf, as plain data. A sort key is an official key (`source_order` keeps the source's own
@@ -270,9 +270,9 @@ export interface ShelvesApi {
   registerShelfSource(d: ExternalShelfSourceDescriptor): Unsubscribe;
   registerSmartShelfSource(d: SmartShelfSourceDescriptor): Unsubscribe;
   registerContextAwareShelfSource(d: ContextAwareShelfSourceDescriptor): Unsubscribe;
-  getRegisteredContextAwareShelfSources(): ReadonlyArray<ContextAwareShelfSourceDescriptor>;
-  getRegisteredSources(): ReadonlyArray<ExternalShelfSourceDescriptor>;
-  getRegisteredSmartSources(): ReadonlyArray<SmartShelfSourceDescriptor>;
+  getRegisteredContextAwareShelfSources(): ReadonlyArray<Listed<ContextAwareShelfSourceDescriptor>>;
+  getRegisteredSources(): ReadonlyArray<Listed<ExternalShelfSourceDescriptor>>;
+  getRegisteredSmartSources(): ReadonlyArray<Listed<SmartShelfSourceDescriptor>>;
 
   getShelves(): ReadonlyArray<PublicShelf>;
   getSmartShelves(): ReadonlyArray<PublicSmartShelf>;

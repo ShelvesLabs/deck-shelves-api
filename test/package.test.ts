@@ -28,6 +28,8 @@ const PUBLIC_NAMES = [
   "AliasSortPart",
   "AliasValue",
   "AssetType",
+  "BadgeProviderDescriptor",
+  "CapabilityFeature",
   "ContextAwareShelfSourceDescriptor",
   "ContextProviderDescriptor",
   "DataCell",
@@ -52,6 +54,7 @@ const PUBLIC_NAMES = [
   "FieldType",
   "FilterAlias",
   "FocusedCardInfo",
+  "GameBadge",
   "HistoryChange",
   "HistoryMetric",
   "HistoryMetricKind",
@@ -62,16 +65,22 @@ const PUBLIC_NAMES = [
   "ImportHandlerDescriptor",
   "ImportTarget",
   "IntegrationInfo",
+  "Listed",
   "OfficialSemantic",
+  "OfficialSemanticKinds",
   "OrderProviderDescriptor",
   "ParsedImport",
   "PeriodQuery",
+  "ProviderKind",
+  "PublicCapabilities",
   "PublicCondition",
   "PublicConditionGroup",
   "PublicFieldCondition",
   "PublicFilterCondition",
   "PublicKeyboardShortcut",
   "PublicProfile",
+  "PublicRule",
+  "PublicRuleList",
   "PublicSavedFilter",
   "PublicSavedSmartFilter",
   "PublicSettingsSnapshot",
@@ -90,6 +99,10 @@ const PUBLIC_NAMES = [
   "SearchHit",
   "SearchProviderDescriptor",
   "SeriesPoint",
+  "ShelfExplanationCheck",
+  "ShelfExplanationStage",
+  "ShelfExplanationStageKind",
+  "ShelfGameExplanation",
   "ShelfRendererDescriptor",
   "ShelfResolveContext",
   "ShelfSourceParameter",
@@ -102,7 +115,24 @@ const PUBLIC_NAMES = [
   "StatisticsEntry",
   "StatisticsProviderDescriptor",
   "Unsubscribe",
+  "WidgetAction",
+  "WidgetContext",
+  "WidgetDataStream",
+  "WidgetPlace",
   "WidgetProviderDescriptor",
+  "WidgetRules",
+  "WidgetShelf",
+  "WidgetSize",
+];
+const TESTING_NAMES = [
+  "ConformanceCode",
+  "ConformanceOptions",
+  "ConformanceProblem",
+  "ConformanceReport",
+  "StandInApi",
+  "StandInRegistration",
+  "checkIntegration",
+  "createStandInApi",
 ];
 const FUNCTIONS = ["getApi", "isReady", "onReady", "onTeardown", "register"];
 const OFFICIAL_SEMANTICS = [
@@ -115,6 +145,9 @@ const OFFICIAL_SEMANTICS = [
   "play.achievements",
   "play.completions",
   "play.topGames",
+  "play.longestSession",
+  "play.averageSession",
+  "play.monthlyTime",
   "library.genres",
   "library.stores",
 ];
@@ -183,7 +216,7 @@ describe("the built package", () => {
           return () => {};
         },
       };
-      build.register({ name: "probe", onMount() {} });
+      build.register({ name: "sample", onMount() {} });
       expect(handed[0]?.apiRange).toBe(`>=${contract} <${major + 1}.0.0`);
     }
   });
@@ -204,6 +237,36 @@ describe("the built package", () => {
 
   it.each(["index.js", "index.cjs"])("keeps %s under 4 KB before minification", (file) => {
     expect(statSync(join(dist, file)).size).toBeLessThan(4096);
+  });
+
+  it.each(["testing.js", "testing.cjs"])("keeps %s under 12 KB before minification", (file) => {
+    expect(statSync(join(dist, file)).size).toBeLessThan(12_288);
+  });
+
+  it.each(["testing.d.ts", "testing.d.cts"])("%s exports the checker and the stand-in", (file) => {
+    expect(exportedNames(join(dist, file))).toEqual(TESTING_NAMES);
+  });
+
+  it("checks a plugin's integration from either format of the testing entry", async () => {
+    const builds = [
+      await import(pathToFileURL(join(dist, "testing.js")).href),
+      createRequire(import.meta.url)(join(dist, "testing.cjs")),
+    ];
+    for (const { checkIntegration } of builds) {
+      const ok = await checkIntegration({
+        name: "sample",
+        onMount(api: { registerOrderProvider(d: unknown): unknown }) {
+          api.registerOrderProvider({ id: "sample", displayName: "P", order: async () => [] });
+        },
+      });
+      expect(ok).toEqual({ ok: true, problems: [], registered: ["registerOrderProvider sample"] });
+      const late = await checkIntegration({
+        name: "sample",
+        apiRange: ">=6.0.0 <7.0.0",
+        onMount() {},
+      });
+      expect(late.problems.map((p: { code: string }) => p.code)).toEqual(["out-of-range"]);
+    }
   });
 
   it("marks no member as deprecated", () => {

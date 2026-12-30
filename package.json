@@ -16,6 +16,16 @@
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
       }
+    },
+    "./testing": {
+      "import": {
+        "types": "./dist/testing.d.ts",
+        "default": "./dist/testing.js"
+      },
+      "require": {
+        "types": "./dist/testing.d.cts",
+        "default": "./dist/testing.cjs"
+      }
     }
   },
   "files": [
@@ -30,9 +40,10 @@
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",
+    "test:coverage": "vitest run --project unit --coverage",
     "format": "biome check --write",
-    "check": "biome check && tsc --noEmit && vitest run --project unit",
-    "check:pack": "publint && attw --pack . && vitest run --project package"
+    "check": "biome check && tsc --noEmit && vitest run --project unit --coverage",
+    "check:pack": "publint && attw --pack . --profile node16 && vitest run --project package"
   },
   "keywords": [
     "deck-shelves",
@@ -58,6 +69,7 @@
     "@arethetypeswrong/cli": "^0.18.5",
     "@biomejs/biome": "~2.6.7",
     "@typescript/native": "npm:typescript@^7.0.2",
+    "@vitest/coverage-v8": "5.1.0",
     "jsdom": "^31.0.1",
     "publint": "^0.3.25",
     "tsdown": "^0.23.7",

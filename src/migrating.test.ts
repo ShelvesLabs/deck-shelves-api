@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { register } from "./client";
+import { checkIntegration } from "./testing";
 import type {
   AliasCondition,
   DataEnvelope,
@@ -205,6 +206,10 @@ function isOnPicks({ source }: PublicShelf) {
   return source.type === "external" && source.sourceId === PICKS;
 }
 
+function drawsBadges(api: DeckShelvesPublicAPI) {
+  return api.getCapabilities?.().providers.badgeProvider === "used";
+}
+
 function shelfOn(id: string, source: PublicShelf["source"]): PublicShelf {
   return { id, title: id, enabled: true, hidden: false, source };
 }
@@ -311,5 +316,30 @@ describe("the migration guide's examples", () => {
       (api) => mounted.push(api.version),
     );
     expect(mounted).toEqual([major]);
+  });
+
+  it("reads whether badges are drawn, and none from a 5.0 core", () => {
+    const of = (badgeProvider?: "used" | "listed") =>
+      ({ getCapabilities: () => ({ providers: { badgeProvider } }) }) as DeckShelvesPublicAPI;
+    expect([of("used"), of("listed"), {} as DeckShelvesPublicAPI].map(drawsBadges)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("checks an integration with no Deck Shelves", async () => {
+    const twice: DeckShelvesIntegration = {
+      name: "my-plugin",
+      apiRange: ">=5.0.0 <6.0.0",
+      onMount(api) {
+        api.registerShelfSource({ id: PICKS, label: "Picks", resolve: () => [] });
+        api.registerShelfSource({ id: PICKS, label: "Picks", resolve: () => [] });
+      },
+    };
+    const report = await checkIntegration(twice);
+    expect(report.problems).toEqual([
+      { code: "duplicate-id", message: `registerShelfSource ${PICKS}` },
+    ]);
   });
 });

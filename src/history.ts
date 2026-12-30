@@ -1,7 +1,7 @@
 // History providers: what a plugin measured over a period, which Deck Shelves asks for and shows.
 // The provider keeps its own history; Deck Shelves only reads the answers.
 
-import type { Unsubscribe } from "./common";
+import type { Listed, Unsubscribe } from "./common";
 
 /** Whose history a query asks for: `signed-in`, the account signed in to the client now, which
  *  the provider reads on its own; `device`, every account on the device added together. */
@@ -65,19 +65,39 @@ type KindOf =
     }
   | { kind: "duration"; unit: "seconds" | "minutes" | "hours" };
 
-/** The official meanings of a metric. Deck Shelves' yearly recap shows a plugin's metric only when
- *  its `semantic` is one of these.
+/** The official meanings of a metric. Deck Shelves' yearly recap reads a plugin's metric only when
+ *  its `semantic` is one of these, and the metric's kind is the one {@link OfficialSemanticKinds}
+ *  gives it.
  *
- *  - `play.sessions`: how many sessions;
- *  - `play.activeTime`: the time actively played;
- *  - `play.activeDays`: how many days with play;
- *  - `play.longestStreak`: the most days in a row with play;
- *  - `play.hourOfDay`: play over the 24 hours of the day;
- *  - `play.devices`: how many devices;
- *  - `play.achievements` and `play.completions`: achievements and completions;
- *  - `play.topGames`: the games ranked by active time;
- *  - `library.genres`: games by genre;
- *  - `library.stores`: games by store.
+ *  *Play* is what the provider itself recorded in the period asked: a session counts in the period
+ *  its start falls in, a day is a local day of the query's time zone, and a time is in the metric's
+ *  unit. `covered` holds the spans of the period the provider's records reach; an answer that
+ *  covers less than the whole period is `partial`, and one that covers none is `unknown`, never 0.
+ *
+ *  - `play.sessions` (`count`): the sessions; one not yet ended counts.
+ *  - `play.activeTime` (`duration`): the active time of those sessions added, as the provider
+ *    measures it, never the client's own total.
+ *  - `play.activeDays` (`count`): the days on which at least one session began.
+ *  - `play.longestStreak` (`count`): the most of those days in a row.
+ *  - `play.hourOfDay` (`distribution`): the sessions by the hour they began, 24 buckets labeled
+ *    `0` to `23`, the empty ones as 0.
+ *  - `play.devices` (`count`): the different devices the sessions were played on.
+ *  - `play.achievements` (`count`): the achievements unlocked in the period, in every game.
+ *  - `play.completions` (`count`): the games whose last missing achievement was unlocked in the
+ *    period, each once.
+ *  - `play.topGames` (`rank`): the games by their active time, the most played first, each entity
+ *    an app id.
+ *  - `play.longestSession` (`duration`): the active time of the longest session.
+ *  - `play.averageSession` (`duration`): the active time divided by the sessions; `unknown` with
+ *    none.
+ *  - `play.monthlyTime` (`series`): the active time by local month, one point for each month the
+ *    period touches, spanning the part of the month inside the period, the empty ones as 0.
+ *  - `library.genres` (`distribution`): the games in the library at the end of the period by
+ *    genre, a game once in each of its genres.
+ *  - `library.stores` (`distribution`): the same games by the store each came from, a game in one
+ *    store alone.
+ *
+ *  "Finished" as a user marks a game is not an official meaning.
  *
  *  @since 5.1.0 */
 export const OFFICIAL_SEMANTICS = [
@@ -90,6 +110,9 @@ export const OFFICIAL_SEMANTICS = [
   "play.achievements",
   "play.completions",
   "play.topGames",
+  "play.longestSession",
+  "play.averageSession",
+  "play.monthlyTime",
   "library.genres",
   "library.stores",
 ] as const;
@@ -98,6 +121,26 @@ export const OFFICIAL_SEMANTICS = [
  *
  *  @since 5.1.0 */
 export type OfficialSemantic = (typeof OFFICIAL_SEMANTICS)[number];
+
+/** The kind of metric each official semantic takes.
+ *
+ *  @since 5.1.0 */
+export interface OfficialSemanticKinds {
+  "play.sessions": "count";
+  "play.activeTime": "duration";
+  "play.activeDays": "count";
+  "play.longestStreak": "count";
+  "play.hourOfDay": "distribution";
+  "play.devices": "count";
+  "play.achievements": "count";
+  "play.completions": "count";
+  "play.topGames": "rank";
+  "play.longestSession": "duration";
+  "play.averageSession": "duration";
+  "play.monthlyTime": "series";
+  "library.genres": "distribution";
+  "library.stores": "distribution";
+}
 
 /** One thing a history provider can answer about a period. */
 export type HistoryMetric = KindOf & {
@@ -169,5 +212,5 @@ export interface HistoryProviderDescriptor {
 export interface HistoryApi {
   /** Deck Shelves' own history is registered the same way. */
   registerHistoryProvider(d: HistoryProviderDescriptor): Unsubscribe;
-  getRegisteredHistoryProviders(): ReadonlyArray<HistoryProviderDescriptor>;
+  getRegisteredHistoryProviders(): ReadonlyArray<Listed<HistoryProviderDescriptor>>;
 }

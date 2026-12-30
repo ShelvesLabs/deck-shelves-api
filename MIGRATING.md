@@ -23,6 +23,9 @@ registered. Deck Shelves 3.4.x does not read `apiRange`: it mounts every integra
 - A pre-release contract, such as `5.1.0-rc.1`, satisfies only a range that names a pre-release
   of the same version: `>=5.1.0-0 <6.0.0` does, and so does the range a pre-release client fills
   in; `>=5.1.0 <6.0.0` does not.
+- A range is sets of comparators joined by `||`, the comparators of a set separated by spaces:
+  `>=`, `>`, `<=`, `<`, `=` or no operator (`=`) before a version, with or without a space
+  between. A version may start with `v`; its build metadata is ignored.
 - Inside the range, feature-detect what is newer than its lower bound.
   `getEnvironment().contractVersion` gives the running version.
 
@@ -364,9 +367,41 @@ accepts 5.1, Deck Shelves mounts it as before, and every member it calls answers
 | `PublicShelf.unlimited`, `PublicSmartShelf.unlimited` | True on a shelf or a smart shelf that shows every game of its result; `limit` keeps its value beside it |
 | `ExternalShelfSourceDescriptor.parameters`, `ShelfSourceParameter`, `ShelfSourceParameterValue` | What the user sets on each shelf over a plain or context-aware source; `resolve` gets the values as `params` |
 | `params` on an external `PublicShelfSource` | The values the user set on that shelf, by name |
-| `OFFICIAL_SEMANTICS`, `OfficialSemantic` | The official meanings a history metric's `semantic` may name, as a list in the package, and the type of one id |
+| `OFFICIAL_SEMANTICS`, `OfficialSemantic`, `OfficialSemanticKinds` | The official meanings a history metric's `semantic` may name, as a list in the package, the type of one id, and the metric kind each one takes |
+| `getCapabilities()`, `PublicCapabilities` | What this Deck Shelves does with each kind of provider (`used` or only `listed`), which 5.1 features it acts on, and the semantics its recap reads |
+| `explainShelfGame(shelfId, appid, signal?)`, `ShelfGameExplanation` | Why a game is or is not on a shelf: each stage of the shelf's resolution the game met, whether it kept the game, and the conditions it read with their answers; `null` for a shelf Deck Shelves does not have |
+| `owner` on every `getRegistered*` entry (`Listed<T>`) | The name of the integration that registered the descriptor, or `deck-shelves` for Deck Shelves' own |
+| `IntegrationInfo.status` | `ready`, `failing` (its last mount failed) or `absent` (refused, or ended) |
+| `registerTranslations` returns an `Unsubscribe` | Takes the dictionary back out; the texts also go when the mount ends |
+| `StatisticsProviderDescriptor.subscribe` | Tells Deck Shelves the provider's statistics changed, so an open statistics page reads them again |
+| `FilterAlias.options` | The options a filter alias reads, declared as source parameters are, so an editor can draw them |
+| `WidgetProviderDescriptor.data`, `WidgetContext`, `WidgetDataStream` | A stream of the values a widget draws, for the game in focus and the shelf it is drawn on; `render` gets the latest value |
+| `WidgetProviderDescriptor.sizes`, `places`, `WidgetSize`, `WidgetPlace` | The sizes a widget can be drawn at (`1x1`, `2x1`, `2x2`, `card`, `featured`, `square`, `half-square`, measured on the cards at the size the client draws them) and the places it fits, from a row of widgets and a chip beside a shelf's title to a spot between a shelf's games |
+| `WidgetProviderDescriptor.summary`, `action`, `WidgetAction` | What a screen reader reads for a value, and what pressing A on the widget does: a label and `activate(context)` |
+| `WidgetContext.size`, `place`, `signal` | Where and how large the widget is drawn, and a signal that aborts when it leaves |
+| `WidgetContext.shelf`, `rules`, `WidgetShelf`, `WidgetRules`, `PublicRule`, `PublicRuleList` | Inside a shelf, its id, title and games; and when the user has the widget show, come first and collapse, as rule lists of the same shape a shelf keeps, to be judged before Deck Shelves asks for data once widgets are drawn |
+| Rule kinds `docked`, `lowStorage` | In `listTriggerCatalog`, for shelves and widgets: `docked` is an external display and charging at once, `lowStorage` the free space of the library's drive at most `below` percent, 10 by default; before their reading neither holds, their inverses do, and none counts as a profile trigger |
+| `WidgetProviderDescriptor.isEmpty` | Whether the latest value has nothing to show now: once widgets are drawn, the widget leaves the screen, or keeps its place empty when the user asked for that |
+| `RecommendationEntry.provenance`, `RecommendationEntry.confidence` | Where a recommendation comes from, and whether it rests on what was observed or on an estimate |
+| `registerBadgeProvider`, `getRegisteredBadgeProviders`, `GameBadge` | Short labels a plugin gives games, resolved in lots by app id |
+| `@deck-shelves/api/testing` | `checkIntegration` mounts an integration twice on a stand-in API and reports what Deck Shelves would refuse, fail or release |
 
 `refreshShelf` stays, for the plugin that means one shelf.
+
+Deck Shelves draws the badges on the cards on show, up to two a card, and asks again for the games a
+provider says changed. It draws a row in the condition editor for each of a filter alias's
+`options`. Its built-in Recommended source (`recommended`) joins the recommendation providers'
+games, the highest score first, without the ones the user put off with "Not now" for a day, a week,
+a month or for good; the focused card's status line, the game menu and the hero say why, each where
+the user turned it on, with the provenance and confidence in "Why is it here". Widgets are kept and
+listed, and drawn nowhere yet. `getCapabilities()` says which parts a given build acts on, so a
+plugin can read it instead of guessing from the version:
+
+```ts
+function drawsBadges(api: DeckShelvesPublicAPI) {
+  return api.getCapabilities?.().providers.badgeProvider === "used";
+}
+```
 
 ### Following a shelf's result
 
@@ -439,7 +474,31 @@ metric only when its `semantic` is one of these, which the package now exports a
 | `play.devices` | How many devices |
 | `play.achievements`, `play.completions` | Achievements and completions |
 | `play.topGames` | The games ranked by active time |
+| `play.longestSession` | The active time of the longest session |
+| `play.averageSession` | The active time per session |
+| `play.monthlyTime` | The active time by month, as a series |
 | `library.genres`, `library.stores` | Games by genre and by store |
+
+Each one has a kind, which `OfficialSemanticKinds` gives, and a counting rule, in the JSDoc of
+`OFFICIAL_SEMANTICS`: a session counts in the period its start falls in, a day is a local day of
+the query's time zone, and an answer that covers part of the period is `partial`, one that covers
+none `unknown`, never 0. A game the user marked finished is not an official meaning.
+
+### Checking an integration
+
+`@deck-shelves/api/testing` makes the checks Deck Shelves makes at a mount, with no Deck Shelves:
+
+```ts
+import { checkIntegration } from "@deck-shelves/api/testing";
+
+const report = await checkIntegration(integration);
+// report.problems: [{ code: "duplicate-id", message: "registerShelfSource my-plugin/picks" }]
+```
+
+It refuses a range outside the grammar or one that does not take the contract, mounts the
+integration on a stand-in API, unmounts it, mounts it again, and reports a mount or unmount that
+throws or does not settle, ids that are empty, repeated or outside the plugin's own, calls after
+the end, and a second mount that registers other ids. `createStandInApi` gives the stand-in alone.
 
 ### Supporting both versions
 

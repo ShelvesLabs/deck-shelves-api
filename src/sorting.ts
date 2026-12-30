@@ -1,6 +1,6 @@
 // Order providers.
 
-import type { Unsubscribe } from "./common";
+import type { Listed, Unsubscribe } from "./common";
 
 /** Puts a shelf's apps in an order of its own, named as a sort key by its id. */
 export interface OrderProviderDescriptor {
@@ -19,5 +19,5 @@ export interface OrderProviderDescriptor {
 
 export interface SortingApi {
   registerOrderProvider(d: OrderProviderDescriptor): Unsubscribe;
-  getRegisteredOrderProviders(): ReadonlyArray<OrderProviderDescriptor>;
+  getRegisteredOrderProviders(): ReadonlyArray<Listed<OrderProviderDescriptor>>;
 }

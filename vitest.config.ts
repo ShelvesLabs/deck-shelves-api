@@ -4,6 +4,12 @@ import pkg from "./package.json" with { type: "json" };
 export default defineConfig({
   define: { __PACKAGE_VERSION__: JSON.stringify(pkg.version) },
   test: {
+    coverage: {
+      provider: "v8",
+      include: ["src/**/*.ts"],
+      exclude: ["src/**/*.test.ts"],
+      thresholds: { lines: 90, branches: 85 },
+    },
     projects: [
       // A real `window` with events, for the ready-event path.
       {
