@@ -1,6 +1,6 @@
 // Import types and portable export / import handlers.
 
-import type { Unsubscribe } from "./common";
+import type { Listed, Unsubscribe } from "./common";
 
 /** What an import creates: shelves, or smart shelves. */
 export type ImportTarget = "shelves" | "smart_shelves";
@@ -81,12 +81,12 @@ export interface ParsedImport {
 
 export interface ImportExportApi {
   registerImportType(d: ExternalImportTypeDescriptor): Unsubscribe;
-  getRegisteredImportTypes(): ReadonlyArray<ExternalImportTypeDescriptor>;
+  getRegisteredImportTypes(): ReadonlyArray<Listed<ExternalImportTypeDescriptor>>;
   getRegisteredImportTypesForTarget(
     target: ImportTarget,
-  ): ReadonlyArray<ExternalImportTypeDescriptor>;
+  ): ReadonlyArray<Listed<ExternalImportTypeDescriptor>>;
   registerExportHandler(d: ExportHandlerDescriptor): Unsubscribe;
   registerImportHandler(d: ImportHandlerDescriptor): Unsubscribe;
-  getRegisteredExportHandlers(): ReadonlyArray<ExportHandlerDescriptor>;
-  getRegisteredImportHandlers(): ReadonlyArray<ImportHandlerDescriptor>;
+  getRegisteredExportHandlers(): ReadonlyArray<Listed<ExportHandlerDescriptor>>;
+  getRegisteredImportHandlers(): ReadonlyArray<Listed<ImportHandlerDescriptor>>;
 }

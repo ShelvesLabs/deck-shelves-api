@@ -1,7 +1,9 @@
 import { describe, expectTypeOf, it } from "vitest";
 import type { AssetsApi } from "./assets";
+import type { CapabilitiesApi } from "./capabilities";
 import type { CatalogsApi } from "./catalogs";
 import type { DataApi } from "./data";
+import type { ExplanationsApi } from "./explanations";
 import type { FiltersApi } from "./filters";
 import type { FocusApi } from "./focus";
 import type { HistoryApi } from "./history";
@@ -15,8 +17,10 @@ import type { SettingsApi } from "./settings";
 import type { ShelvesApi } from "./shelves";
 import type { SideMenuApi } from "./side-menu";
 import type { SortingApi } from "./sorting";
-import type { onReady, onTeardown, register } from "./index";
+import type * as Contract50 from "../test/fixtures/api-5.0";
+import type { OFFICIAL_SEMANTICS, onReady, onTeardown, register } from "./index";
 import type {
+  Listed,
   AccountScope,
   AssetType,
   ContextAwareShelfSourceDescriptor,
@@ -53,6 +57,7 @@ import type {
   ImportHandlerDescriptor,
   ImportTarget,
   IntegrationInfo,
+  OfficialSemantic,
   OrderProviderDescriptor,
   ParsedImport,
   PeriodQuery,
@@ -66,6 +71,8 @@ import type {
   PublicSavedSmartFilter,
   PublicSettingsSnapshot,
   PublicShelf,
+  PublicShelfResult,
+  PublicShelfResultPage,
   PublicShelfSource,
   PublicShelfTemplate,
   PublicShortcut,
@@ -77,6 +84,8 @@ import type {
   SearchProviderDescriptor,
   ShelfRendererDescriptor,
   ShelfResolveContext,
+  ShelfSourceParameter,
+  ShelfSourceParameterValue,
   SideMenuContext,
   SideMenuEntry,
   SideMenuProviderDescriptor,
@@ -91,7 +100,21 @@ import type {
 // (no type-checking) would miss. The helpers below are never called; only their types matter.
 
 type Api = DeckShelvesPublicAPI;
+type Api50 = Contract50.DeckShelvesPublicAPI;
+// What each member takes and what it gives, apart: a method's parameters compare loosely, so a
+// narrower one would pass when the contracts are compared whole.
+type Taken<A> = { [K in keyof A]: A[K] extends (...args: infer P) => unknown ? P : never };
+type Given<A> = { [K in keyof A]: A[K] extends (...args: never[]) => infer R ? R : A[K] };
+// A member that gave nothing in 5.0 may give something now: a caller of 5.0 ignores it.
+type Gave<A> = {
+  [K in keyof A]: A[K] extends (...args: never[]) => infer R
+    ? undefined extends R
+      ? unknown
+      : R
+    : A[K];
+};
 type Ids = Promise<number[]> | number[];
+type ParameterValues = Readonly<Record<string, ShelfSourceParameterValue>>;
 type Composite = Extract<PublicShelfSource, { type: "composite" }>;
 type Entry = Composite["sources"][number];
 type Condition<O extends FieldOperator, V> = {
@@ -152,6 +175,7 @@ describe("Deck Shelves public API", () => {
       hidden: boolean;
       source: PublicShelfSource;
       limit?: number;
+      unlimited?: boolean;
       sort?: string | string[];
       sortReverse?: boolean | boolean[];
     }>();
@@ -163,7 +187,7 @@ describe("Deck Shelves public API", () => {
     >();
     expectTypeOf<PublicSmartShelf["mode"]>().toBeString();
     expectTypeOf<ExternalShelfSourceDescriptor["resolve"]>().toEqualTypeOf<
-      (limit: number) => Ids
+      (limit: number, params?: ParameterValues) => Ids
     >();
     expectTypeOf<SmartShelfSourceDescriptor["resolve"]>().toEqualTypeOf<
       (
@@ -188,6 +212,77 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<ContextAwareShelfSourceDescriptor["context"]>().toEqualTypeOf<
       { requiresFocusedApp?: boolean } | undefined
     >();
+  });
+
+  it("lets a shelf and a smart shelf show every game of their result", () => {
+    type Shelf = Pick<PublicShelf, "id" | "title" | "enabled" | "hidden" | "source">;
+    type Smart = Pick<PublicSmartShelf, "id" | "title" | "enabled" | "hidden" | "mode">;
+    expectTypeOf<PublicShelf["unlimited"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<Shelf & { limit: 20; unlimited: true }>().toExtend<PublicShelf>();
+    expectTypeOf<Shelf>().toExtend<PublicShelf>();
+    expectTypeOf<Shelf & { unlimited: 1 }>().not.toExtend<PublicShelf>();
+    expectTypeOf<PublicSmartShelf["unlimited"]>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<Smart & { limit: 20; unlimited: true }>().toExtend<PublicSmartShelf>();
+    expectTypeOf<Smart>().toExtend<PublicSmartShelf>();
+    expectTypeOf<Smart & { unlimited: 1 }>().not.toExtend<PublicSmartShelf>();
+  });
+
+  it("takes a parameter of each type, with its default and what the type declares", () => {
+    type Named<P> = P & { name: "order"; label: "Order" };
+    type Range = { type: "number"; min: 1; max: 10; step: 1 };
+    expectTypeOf<ShelfSourceParameter["type"]>().toEqualTypeOf<
+      "boolean" | "number" | "enum" | "string" | "set"
+    >();
+    expectTypeOf<
+      | Named<{ type: "boolean"; default: false }>
+      | Named<Range & { default: 5 }>
+      | Named<Range & { unit: "games"; default: 5 }>
+      | Named<{ type: "enum"; values: ["newest", "best"]; default: "best" }>
+      | Named<{ type: "string"; default: "" }>
+      | Named<{ type: "string"; maxLength: 20; default: "" }>
+      | Named<{ type: "set"; values: ["newest", "best"]; default: readonly [] }>
+    >().toExtend<ShelfSourceParameter>();
+    expectTypeOf<
+      Named<{ type: "date"; default: "2026-01-01" }>
+    >().not.toExtend<ShelfSourceParameter>();
+    type Numeric = Range & { default: 5 };
+    expectTypeOf<Named<Omit<Numeric, "min">>>().not.toExtend<ShelfSourceParameter>();
+    expectTypeOf<Named<Omit<Numeric, "max">>>().not.toExtend<ShelfSourceParameter>();
+    expectTypeOf<Named<Omit<Numeric, "step">>>().not.toExtend<ShelfSourceParameter>();
+    expectTypeOf<Named<Range>>().not.toExtend<ShelfSourceParameter>();
+    expectTypeOf<ShelfSourceParameter["default"]>().toEqualTypeOf<ShelfSourceParameterValue>();
+    expectTypeOf<Named<{ type: "string"; default: 5 }>>().not.toExtend<ShelfSourceParameter>();
+  });
+
+  it("hands a source's resolve the values of its parameters", () => {
+    type Parameters = ReadonlyArray<ShelfSourceParameter> | undefined;
+    expectTypeOf<ShelfSourceParameterValue>().toEqualTypeOf<
+      boolean | number | string | ReadonlyArray<string>
+    >();
+    expectTypeOf<ExternalShelfSourceDescriptor["parameters"]>().toEqualTypeOf<Parameters>();
+    expectTypeOf<ContextAwareShelfSourceDescriptor["parameters"]>().toEqualTypeOf<Parameters>();
+    expectTypeOf<ExternalShelfSourceDescriptor["resolve"]>().toBeCallableWith(10);
+    expectTypeOf<ExternalShelfSourceDescriptor["resolve"]>().toBeCallableWith(10, {
+      recent: true,
+      places: 5,
+      order: "best",
+      genres: ["puzzle", "racing"],
+    });
+    expectTypeOf<Extract<PublicShelfSource, { type: "external" }>>().toEqualTypeOf<{
+      type: "external";
+      sourceId: string;
+      params?: ParameterValues;
+    }>();
+  });
+
+  it("takes a source written for 5.0 as it was", () => {
+    type Plain50 = Contract50.ExternalShelfSourceDescriptor;
+    type ContextAware50 = Contract50.ContextAwareShelfSourceDescriptor;
+    expectTypeOf<Plain50>().toExtend<ExternalShelfSourceDescriptor>();
+    expectTypeOf<Plain50["resolve"]>().toExtend<ExternalShelfSourceDescriptor["resolve"]>();
+    expectTypeOf<ContextAware50>().toExtend<ContextAwareShelfSourceDescriptor>();
+    expectTypeOf<Contract50.PublicShelfSource>().toExtend<PublicShelfSource>();
+    expectTypeOf<PublicShelfSource>().toExtend<Contract50.PublicShelfSource>();
   });
 
   it("gives a composite a joined-result condition, and each source its own pick", () => {
@@ -247,13 +342,13 @@ describe("Deck Shelves public API", () => {
       (d: ContextAwareShelfSourceDescriptor) => Unsubscribe
     >();
     expectTypeOf<Api["getRegisteredSources"]>().returns.toEqualTypeOf<
-      ReadonlyArray<ExternalShelfSourceDescriptor>
+      ReadonlyArray<Listed<ExternalShelfSourceDescriptor>>
     >();
     expectTypeOf<Api["getRegisteredSmartSources"]>().returns.toEqualTypeOf<
-      ReadonlyArray<SmartShelfSourceDescriptor>
+      ReadonlyArray<Listed<SmartShelfSourceDescriptor>>
     >();
     expectTypeOf<Api["getRegisteredContextAwareShelfSources"]>().returns.toEqualTypeOf<
-      ReadonlyArray<ContextAwareShelfSourceDescriptor>
+      ReadonlyArray<Listed<ContextAwareShelfSourceDescriptor>>
     >();
     expectTypeOf<Api["getShelves"]>().returns.toEqualTypeOf<ReadonlyArray<PublicShelf>>();
     expectTypeOf<Api["getSmartShelves"]>().returns.toEqualTypeOf<ReadonlyArray<PublicSmartShelf>>();
@@ -264,6 +359,55 @@ describe("Deck Shelves public API", () => {
       (cb: (shelves: ReadonlyArray<PublicSmartShelf>) => void) => Unsubscribe
     >();
     expectTypeOf<Api["refreshShelf"]>().toEqualTypeOf<(shelfId: string) => void>();
+  });
+
+  it("declares what a shelf shows and the page a read asks for", () => {
+    expectTypeOf<PublicShelfResult>().toEqualTypeOf<{
+      shelfId: string;
+      revision: string;
+      state: "ready" | "empty" | "absent" | "error" | "loading" | "offline";
+      stale: boolean;
+      view: "shown";
+      ids: ReadonlyArray<number>;
+      offset: number;
+      count: number;
+      total?: number;
+      limit?: number;
+      complete: boolean;
+    }>();
+    expectTypeOf<PublicShelfResultPage>().toEqualTypeOf<{ offset?: number; size?: number }>();
+    expectTypeOf<{ offset: 5; size: 10 }>().toExtend<PublicShelfResultPage>();
+    expectTypeOf<{ offset: "5" }>().not.toExtend<PublicShelfResultPage>();
+  });
+
+  it("takes a result in each state, cut or whole, and under no other view", () => {
+    type Result<State, View = "shown"> = {
+      shelfId: "favorites";
+      revision: "7";
+      state: State;
+      stale: boolean;
+      view: View;
+      ids: [220, 620];
+      offset: 0;
+      count: 2;
+      complete: boolean;
+    };
+    for (const state of ["ready", "empty", "absent", "error", "loading", "offline"] as const) {
+      expectTypeOf<Result<typeof state>>().toExtend<PublicShelfResult>();
+    }
+    expectTypeOf<Result<"ready"> & { total: 30; limit: 20 }>().toExtend<PublicShelfResult>();
+    expectTypeOf<Result<"stale">>().not.toExtend<PublicShelfResult>();
+    expectTypeOf<Result<"ready", "matched">>().not.toExtend<PublicShelfResult>();
+  });
+
+  it("offers the refresh of a source and a shelf's result, read and followed", () => {
+    expectTypeOf<Api["refreshShelfSource"]>().toEqualTypeOf<(sourceId: string) => void>();
+    expectTypeOf<Api["getShelfResult"]>().toEqualTypeOf<
+      (shelfId: string, page?: PublicShelfResultPage) => PublicShelfResult | null
+    >();
+    expectTypeOf<Api["subscribeShelfResult"]>().toEqualTypeOf<
+      (shelfId: string, cb: (result: PublicShelfResult) => void) => Unsubscribe
+    >();
   });
 
   it("declares the three kinds of condition and the saved filters", () => {
@@ -405,7 +549,7 @@ describe("Deck Shelves public API", () => {
       (d: OrderProviderDescriptor) => Unsubscribe
     >();
     expectTypeOf<Api["getRegisteredOrderProviders"]>().returns.toEqualTypeOf<
-      ReadonlyArray<OrderProviderDescriptor>
+      ReadonlyArray<Listed<OrderProviderDescriptor>>
     >();
     expectTypeOf<Api>().not.toHaveProperty("registerSortOption");
     // @ts-expect-error an order comes from an order provider or a field
@@ -505,7 +649,7 @@ describe("Deck Shelves public API", () => {
       (d: DataProviderDescriptor) => Unsubscribe
     >();
     expectTypeOf<Api["getRegisteredDataProviders"]>().returns.toEqualTypeOf<
-      ReadonlyArray<DataProviderDescriptor>
+      ReadonlyArray<Listed<DataProviderDescriptor>>
     >();
     expectTypeOf<Api>().not.toHaveProperty("registerMetadataProvider");
   });
@@ -775,16 +919,16 @@ describe("Deck Shelves public API", () => {
       (d: ImportHandlerDescriptor) => Unsubscribe
     >();
     expectTypeOf<Api["getRegisteredImportTypes"]>().returns.toEqualTypeOf<
-      ReadonlyArray<ExternalImportTypeDescriptor>
+      ReadonlyArray<Listed<ExternalImportTypeDescriptor>>
     >();
     expectTypeOf<Api["getRegisteredImportTypesForTarget"]>().toEqualTypeOf<
-      (target: ImportTarget) => ReadonlyArray<ExternalImportTypeDescriptor>
+      (target: ImportTarget) => ReadonlyArray<Listed<ExternalImportTypeDescriptor>>
     >();
     expectTypeOf<Api["getRegisteredExportHandlers"]>().returns.toEqualTypeOf<
-      ReadonlyArray<ExportHandlerDescriptor>
+      ReadonlyArray<Listed<ExportHandlerDescriptor>>
     >();
     expectTypeOf<Api["getRegisteredImportHandlers"]>().returns.toEqualTypeOf<
-      ReadonlyArray<ImportHandlerDescriptor>
+      ReadonlyArray<Listed<ImportHandlerDescriptor>>
     >();
   });
 
@@ -862,6 +1006,7 @@ describe("Deck Shelves public API", () => {
       displayName: string;
       installed: boolean;
       enabled: boolean;
+      status?: "ready" | "failing" | "absent";
     }>();
     expectTypeOf<Api["getIntegrations"]>().returns.toEqualTypeOf<ReadonlyArray<IntegrationInfo>>();
     expectTypeOf<Api["subscribeIntegrations"]>().toEqualTypeOf<
@@ -919,7 +1064,7 @@ describe("Deck Shelves public API", () => {
       (d: SearchProviderDescriptor) => Unsubscribe
     >();
     expectTypeOf<Api["getRegisteredSearchProviders"]>().returns.toEqualTypeOf<
-      ReadonlyArray<SearchProviderDescriptor>
+      ReadonlyArray<Listed<SearchProviderDescriptor>>
     >();
   });
 
@@ -937,7 +1082,7 @@ describe("Deck Shelves public API", () => {
       (d: SideMenuProviderDescriptor) => Unsubscribe
     >();
     expectTypeOf<Api["getRegisteredSideMenuProviders"]>().returns.toEqualTypeOf<
-      ReadonlyArray<SideMenuProviderDescriptor>
+      ReadonlyArray<Listed<SideMenuProviderDescriptor>>
     >();
   });
 
@@ -973,6 +1118,8 @@ describe("Deck Shelves public API", () => {
       appid: number;
       score?: number;
       reason?: string;
+      provenance?: string;
+      confidence?: "observed" | "estimated";
     }>();
     expectTypeOf<RecommendationProviderDescriptor["resolve"]>().toEqualTypeOf<
       (
@@ -996,19 +1143,19 @@ describe("Deck Shelves public API", () => {
       (d: RecommendationProviderDescriptor) => Unsubscribe
     >();
     expectTypeOf<Api["getRegisteredContextProviders"]>().returns.toEqualTypeOf<
-      ReadonlyArray<ContextProviderDescriptor>
+      ReadonlyArray<Listed<ContextProviderDescriptor>>
     >();
     expectTypeOf<Api["getRegisteredWidgetProviders"]>().returns.toEqualTypeOf<
-      ReadonlyArray<WidgetProviderDescriptor>
+      ReadonlyArray<Listed<WidgetProviderDescriptor>>
     >();
     expectTypeOf<Api["getRegisteredShelfRenderers"]>().returns.toEqualTypeOf<
-      ReadonlyArray<ShelfRendererDescriptor>
+      ReadonlyArray<Listed<ShelfRendererDescriptor>>
     >();
     expectTypeOf<Api["getRegisteredStatisticsProviders"]>().returns.toEqualTypeOf<
-      ReadonlyArray<StatisticsProviderDescriptor>
+      ReadonlyArray<Listed<StatisticsProviderDescriptor>>
     >();
     expectTypeOf<Api["getRegisteredRecommendationProviders"]>().returns.toEqualTypeOf<
-      ReadonlyArray<RecommendationProviderDescriptor>
+      ReadonlyArray<Listed<RecommendationProviderDescriptor>>
     >();
     // @ts-expect-error game data comes from data providers
     expectTypeOf<import("./types").MetadataProviderDescriptor>();
@@ -1047,6 +1194,9 @@ describe("Deck Shelves public API", () => {
     >().toExtend<HistoryMetric>();
     expectTypeOf<
       Omit<Named, "scopes"> & { kind: "count"; unit: "x"; scopes: ["signed-in", "device"] }
+    >().toExtend<HistoryMetric>();
+    expectTypeOf<
+      Named & { kind: "count"; unit: "meetings"; semantic: "club.meetings" }
     >().toExtend<HistoryMetric>();
     expectTypeOf<HistoryMetric["semantic"]>().toEqualTypeOf<string | undefined>();
     expectTypeOf<HistoryMetric["scopes"]>().toEqualTypeOf<ReadonlyArray<AccountScope>>();
@@ -1125,7 +1275,7 @@ describe("Deck Shelves public API", () => {
       (d: HistoryProviderDescriptor) => Unsubscribe
     >();
     expectTypeOf<Api["getRegisteredHistoryProviders"]>().returns.toEqualTypeOf<
-      ReadonlyArray<HistoryProviderDescriptor>
+      ReadonlyArray<Listed<HistoryProviderDescriptor>>
     >();
   });
 
@@ -1137,13 +1287,22 @@ describe("Deck Shelves public API", () => {
       .toEqualTypeOf<HistoryProviderDescriptor>();
   });
 
+  it("lists the official semantics as read-only ids", () => {
+    expectTypeOf<OfficialSemantic>().toExtend<string>();
+    expectTypeOf<"play.topGames">().toExtend<OfficialSemantic>();
+    expectTypeOf<"play.longestSession">().toExtend<OfficialSemantic>();
+    expectTypeOf<"play.finished">().not.toExtend<OfficialSemantic>();
+    expectTypeOf<typeof OFFICIAL_SEMANTICS>().toExtend<ReadonlyArray<OfficialSemantic>>();
+    expectTypeOf<typeof OFFICIAL_SEMANTICS>().not.toExtend<OfficialSemantic[]>();
+  });
+
   it("offers the translations member", () => {
     expectTypeOf<Api["registerTranslations"]>().toEqualTypeOf<
-      (locale: string, dict: Record<string, string>) => void
+      (locale: string, dict: Record<string, string>) => Unsubscribe
     >();
   });
 
-  it("composes the contract from sixteen member groups, major 5", () => {
+  it("composes the contract from eighteen member groups, major 5", () => {
     expectTypeOf<Api["version"]>().toEqualTypeOf<5>();
     expectTypeOf<Api>().toExtend<ShelvesApi>();
     expectTypeOf<Api>().toExtend<FiltersApi>();
@@ -1161,6 +1320,8 @@ describe("Deck Shelves public API", () => {
     expectTypeOf<Api>().toExtend<I18nApi>();
     expectTypeOf<Api>().toExtend<DataApi>();
     expectTypeOf<Api>().toExtend<HistoryApi>();
+    expectTypeOf<Api>().toExtend<CapabilitiesApi>();
+    expectTypeOf<Api>().toExtend<ExplanationsApi>();
     // @ts-expect-error the groups stay internal
     expectTypeOf<import("./types").ShelvesApi>();
   });
@@ -1250,5 +1411,17 @@ describe("Deck Shelves public API", () => {
       expectTypeOf(shelf.sort).toEqualTypeOf<string | string[] | undefined>();
       expectTypeOf(shelf.sortReverse).toEqualTypeOf<boolean | boolean[] | undefined>();
     }
+  });
+
+  it("takes and gives, member by member, what contract 5.0 declared", () => {
+    expectTypeOf<Api>().toExtend<Api50>();
+    expectTypeOf<Taken<Api50>>().toExtend<Pick<Taken<Api>, keyof Api50>>();
+    expectTypeOf<Pick<Given<Api>, keyof Api50>>().toExtend<Gave<Api50>>();
+    expectTypeOf<DeckShelvesGlobal>().toExtend<Contract50.DeckShelvesGlobal>();
+  });
+
+  it("registers an integration typed for 5.0 through the same five functions", () => {
+    expectTypeOf<Contract50.DeckShelvesIntegration>().toExtend<DeckShelvesIntegration>();
+    expectTypeOf<typeof import("./index")>().toExtend<typeof Contract50>();
   });
 });

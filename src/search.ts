@@ -1,6 +1,6 @@
 // Search providers: plugins that add hits to Deck Shelves' search.
 
-import type { Unsubscribe } from "./common";
+import type { Listed, Unsubscribe } from "./common";
 
 /** A source of hits for Deck Shelves' search. */
 export interface SearchProviderDescriptor {
@@ -34,5 +34,5 @@ export interface SearchHit {
 
 export interface SearchApi {
   registerSearchProvider(d: SearchProviderDescriptor): Unsubscribe;
-  getRegisteredSearchProviders(): ReadonlyArray<SearchProviderDescriptor>;
+  getRegisteredSearchProviders(): ReadonlyArray<Listed<SearchProviderDescriptor>>;
 }

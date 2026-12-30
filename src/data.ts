@@ -1,9 +1,9 @@
 // Data providers: typed fields whose values Deck Shelves asks for many at a time and filters, sorts
 // and shows on itself.
 
-import type { Unsubscribe } from "./common";
+import type { Listed, Unsubscribe } from "./common";
 import type { FieldOperator, PublicFieldCondition } from "./filters";
-import type { PublicShelfSource } from "./shelves";
+import type { PublicShelfSource, ShelfSourceParameter } from "./shelves";
 
 type FieldScope = "game" | "device";
 
@@ -219,6 +219,13 @@ export interface FilterAlias {
   /** The answer, before the stored negation, for a stored condition whose options cannot be read;
    *  without it, the condition is left unread. */
   ifUnreadable?: boolean;
+  /** The options a condition on the type stores, in the order an editor shows them, with the
+   *  shapes of a source's parameters: the editor draws one row for each, and a stored value
+   *  outside its option's shape reads as unreadable. A label translates under
+   *  `integration_<filterType>.<name>`.
+   *
+   *  @since 5.1.0 */
+  options?: ReadonlyArray<ShelfSourceParameter>;
 }
 
 /** One part of a sort alias: a field's value, or whether an app passes a condition (those that
@@ -277,5 +284,5 @@ export interface DataProviderDescriptor {
 
 export interface DataApi {
   registerDataProvider(d: DataProviderDescriptor): Unsubscribe;
-  getRegisteredDataProviders(): ReadonlyArray<DataProviderDescriptor>;
+  getRegisteredDataProviders(): ReadonlyArray<Listed<DataProviderDescriptor>>;
 }

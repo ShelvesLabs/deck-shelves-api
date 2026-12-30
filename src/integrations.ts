@@ -12,6 +12,11 @@ export interface IntegrationInfo {
   installed: boolean;
   /** Whether the user left it on (the default). */
   enabled: boolean;
+  /** `ready` while it is mounted; `failing` when its last mount failed, which the next start of
+   *  Deck Shelves tries again; `absent` when nothing of it stands now.
+   *
+   *  @since 5.1.0 */
+  status?: "ready" | "failing" | "absent";
 }
 
 export interface IntegrationsApi {

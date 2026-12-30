@@ -1,6 +1,6 @@
 // Side-menu providers: plugins that add entries to Deck Shelves' side menu.
 
-import type { Unsubscribe } from "./common";
+import type { Listed, Unsubscribe } from "./common";
 
 /** A source of entries for Deck Shelves' side menu. */
 export interface SideMenuProviderDescriptor {
@@ -40,5 +40,5 @@ export interface SideMenuEntry {
 
 export interface SideMenuApi {
   registerSideMenuProvider(d: SideMenuProviderDescriptor): Unsubscribe;
-  getRegisteredSideMenuProviders(): ReadonlyArray<SideMenuProviderDescriptor>;
+  getRegisteredSideMenuProviders(): ReadonlyArray<Listed<SideMenuProviderDescriptor>>;
 }

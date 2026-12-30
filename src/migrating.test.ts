@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { register } from "./client";
+import { checkIntegration } from "./testing";
 import type {
   AliasCondition,
   DataEnvelope,
@@ -8,11 +9,14 @@ import type {
   DeckShelvesIntegration,
   DeckShelvesPublicAPI,
   ExternalSavedFilterDescriptor,
+  ExternalShelfSourceDescriptor,
   FilterAlias,
+  PublicShelf,
+  PublicShelfResult,
   SortAlias,
 } from "./types";
 
-// The 5.0 examples of MIGRATING.md, written as the guide shows them, so it keeps compiling.
+// The examples of MIGRATING.md, written as the guide shows them, so it keeps compiling.
 
 type Api4 = { readonly version: 4 }; // the 4.x package's types stand in here
 
@@ -144,6 +148,86 @@ function registerOnBothLines(
   });
 }
 
+function followSettled(
+  api: DeckShelvesPublicAPI,
+  shelfId: string,
+  show: (ids: ReadonlyArray<number>) => void,
+) {
+  return api.subscribeShelfResult(shelfId, (result) => {
+    if (!result.stale) show(result.ids);
+  });
+}
+
+const ratings = [
+  { appid: 220, stars: 5, played: true },
+  { appid: 400, stars: 4, played: false },
+  { appid: 620, stars: 3, played: false },
+];
+
+function ratedAtLeast(stars: number, played: boolean): number[] {
+  return ratings
+    .filter((game) => game.stars >= stars && (played || !game.played))
+    .map((game) => game.appid);
+}
+
+const topPicks: ExternalShelfSourceDescriptor = {
+  id: "my-plugin/top-picks",
+  label: "Top picks",
+  parameters: [
+    {
+      name: "stars",
+      label: "Stars, at least",
+      type: "number",
+      min: 1,
+      max: 5,
+      step: 1,
+      default: 4,
+    },
+    { name: "played", label: "Include played games", type: "boolean", default: true },
+  ],
+  resolve(limit, params) {
+    const stars = Number(params?.stars ?? 4);
+    const played = params?.played !== false;
+    return ratedAtLeast(stars, played).slice(0, limit);
+  },
+};
+
+const PICKS = "my-plugin/picks";
+
+function picksChanged(api: DeckShelvesPublicAPI) {
+  if (api.refreshShelfSource) return api.refreshShelfSource(PICKS);
+  // Contract 5.0: refresh each shelf on the source.
+  for (const shelf of api.getShelves()) {
+    if (isOnPicks(shelf)) api.refreshShelf(shelf.id);
+  }
+}
+
+function isOnPicks({ source }: PublicShelf) {
+  return source.type === "external" && source.sourceId === PICKS;
+}
+
+function drawsBadges(api: DeckShelvesPublicAPI) {
+  return api.getCapabilities?.().providers.badgeProvider === "used";
+}
+
+function shelfOn(id: string, source: PublicShelf["source"]): PublicShelf {
+  return { id, title: id, enabled: true, hidden: false, source };
+}
+
+function resultWith(ids: number[], stale: boolean): PublicShelfResult {
+  return {
+    shelfId: "picks",
+    revision: ids.join(),
+    state: "ready",
+    stale,
+    view: "shown",
+    ids,
+    offset: 0,
+    count: ids.length,
+    complete: true,
+  };
+}
+
 // What a running Deck Shelves of either line hands its integrations: the global of 3.4.x has no
 // contract version text and reads no range.
 function installDeckShelves(major: number) {
@@ -187,6 +271,43 @@ describe("the migration guide's examples", () => {
     >();
   });
 
+  it("shows only the settled results of the shelf it follows", () => {
+    const api = {
+      subscribeShelfResult(_shelfId: string, cb: (result: PublicShelfResult) => void) {
+        cb(resultWith([220], false));
+        cb(resultWith([220], true));
+        cb(resultWith([620, 220], false));
+        return () => {};
+      },
+    } as unknown as DeckShelvesPublicAPI;
+    const show = vi.fn<(ids: ReadonlyArray<number>) => void>();
+
+    followSettled(api, "picks", show);
+
+    expect(show.mock.calls).toEqual([[[220]], [[620, 220]]]);
+  });
+
+  it("resolves with its parameters' values on 5.1, and with the limit alone on 5.0", () => {
+    expect(topPicks.resolve(10, { stars: 3, played: false })).toEqual([400, 620]);
+    expect(topPicks.resolve(10)).toEqual([220, 400]);
+  });
+
+  it("refreshes its source on 5.1, and each shelf on it on 5.0", () => {
+    const shelves = [
+      shelfOn("on-picks", { type: "external", sourceId: PICKS }),
+      shelfOn("favorites", { type: "collection", collectionId: "favorite" }),
+    ];
+    const refreshShelf = vi.fn<(shelfId: string) => void>();
+    const refreshShelfSource = vi.fn<(sourceId: string) => void>();
+    const on50 = { getShelves: () => shelves, refreshShelf } as unknown as DeckShelvesPublicAPI;
+
+    picksChanged(on50);
+    picksChanged({ ...on50, refreshShelfSource });
+
+    expect(refreshShelf.mock.calls).toEqual([["on-picks"]]);
+    expect(refreshShelfSource.mock.calls).toEqual([[PICKS]]);
+  });
+
   it.each([4, 5])("mounts the API %i path from one integration", (major) => {
     const mounted: number[] = [];
     installDeckShelves(major);
@@ -195,5 +316,30 @@ describe("the migration guide's examples", () => {
       (api) => mounted.push(api.version),
     );
     expect(mounted).toEqual([major]);
+  });
+
+  it("reads whether badges are drawn, and none from a 5.0 core", () => {
+    const of = (badgeProvider?: "used" | "listed") =>
+      ({ getCapabilities: () => ({ providers: { badgeProvider } }) }) as DeckShelvesPublicAPI;
+    expect([of("used"), of("listed"), {} as DeckShelvesPublicAPI].map(drawsBadges)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("checks an integration with no Deck Shelves", async () => {
+    const twice: DeckShelvesIntegration = {
+      name: "my-plugin",
+      apiRange: ">=5.0.0 <6.0.0",
+      onMount(api) {
+        api.registerShelfSource({ id: PICKS, label: "Picks", resolve: () => [] });
+        api.registerShelfSource({ id: PICKS, label: "Picks", resolve: () => [] });
+      },
+    };
+    const report = await checkIntegration(twice);
+    expect(report.problems).toEqual([
+      { code: "duplicate-id", message: `registerShelfSource ${PICKS}` },
+    ]);
   });
 });

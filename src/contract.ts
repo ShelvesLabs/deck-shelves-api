@@ -2,8 +2,10 @@
 // global and the client's error types.
 
 import type { AssetsApi } from "./assets";
+import type { CapabilitiesApi } from "./capabilities";
 import type { CatalogsApi } from "./catalogs";
 import type { DataApi } from "./data";
+import type { ExplanationsApi } from "./explanations";
 import type { FiltersApi } from "./filters";
 import type { FocusApi } from "./focus";
 import type { HistoryApi } from "./history";
@@ -50,7 +52,9 @@ export interface DeckShelvesPublicAPI
     ProvidersApi,
     I18nApi,
     DataApi,
-    HistoryApi {
+    HistoryApi,
+    CapabilitiesApi,
+    ExplanationsApi {
   /** The contract's major, equal to the package's. Within an accepted range, feature-detect the
    *  members newer than its lower bound. */
   readonly version: 5;

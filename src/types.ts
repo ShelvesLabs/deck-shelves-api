@@ -1,14 +1,18 @@
 // Every public type, re-exported by name so the features' member groups stay internal.
 // Modules stay dependency-free so the package works with any bundler.
 
-export type { Unsubscribe } from "./common";
+export type { Listed, Unsubscribe } from "./common";
 export type {
   ContextAwareShelfSourceDescriptor,
   ExternalShelfSourceDescriptor,
   PublicShelf,
+  PublicShelfResult,
+  PublicShelfResultPage,
   PublicShelfSource,
   PublicSmartShelf,
   ShelfResolveContext,
+  ShelfSourceParameter,
+  ShelfSourceParameterValue,
   SmartShelfSourceDescriptor,
 } from "./shelves";
 export type {
@@ -53,6 +57,8 @@ export type {
   HistoryResult,
   HistorySpan,
   HistoryValue,
+  OfficialSemantic,
+  OfficialSemanticKinds,
   PeriodQuery,
   RankEntry,
   SeriesPoint,
@@ -67,6 +73,8 @@ export type {
 } from "./import-export";
 export type {
   PublicKeyboardShortcut,
+  PublicRule,
+  PublicRuleList,
   PublicShelfTemplate,
   PublicShortcut,
   PublicTriggerKind,
@@ -79,14 +87,30 @@ export type { EnvironmentInfo, PublicSettingsSnapshot } from "./settings";
 export type { SearchHit, SearchProviderDescriptor } from "./search";
 export type { SideMenuContext, SideMenuEntry, SideMenuProviderDescriptor } from "./side-menu";
 export type {
+  BadgeProviderDescriptor,
   ContextProviderDescriptor,
+  GameBadge,
   RecommendationEntry,
   RecommendationProviderDescriptor,
   ShelfRendererDescriptor,
   StatisticsEntry,
   StatisticsProviderDescriptor,
+  WidgetAction,
+  WidgetContext,
+  WidgetDataStream,
+  WidgetPlace,
   WidgetProviderDescriptor,
+  WidgetRules,
+  WidgetShelf,
+  WidgetSize,
 } from "./providers";
+export type { CapabilityFeature, ProviderKind, PublicCapabilities } from "./capabilities";
+export type {
+  ShelfExplanationCheck,
+  ShelfExplanationStage,
+  ShelfExplanationStageKind,
+  ShelfGameExplanation,
+} from "./explanations";
 export type {
   DeckShelvesClientError,
   DeckShelvesClientOptions,
