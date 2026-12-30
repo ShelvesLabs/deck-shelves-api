@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.1.0 - 2026-12-30
+
+- Add a dry-run input to the repository settings caller
+- Let the release job read pull requests and checks
+- Shelf results, source parameters and more of api 5.1
+
 ## 5.0.0 - 2026-12-17
 
 - **Breaking:** Declarative fields, conditions, sorts and order providers
