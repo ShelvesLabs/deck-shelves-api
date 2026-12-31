@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.2.1 - 2026-12-31
+
+- Judge a missing range as register fills it in
+
 ## 5.2.0 - 2026-12-31
 
 - Update the development dependencies
