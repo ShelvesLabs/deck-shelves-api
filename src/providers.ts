@@ -291,9 +291,10 @@ export interface ProvidersApi {
 
   registerStatisticsProvider(d: StatisticsProviderDescriptor): Unsubscribe;
   getRegisteredStatisticsProviders(): ReadonlyArray<Listed<StatisticsProviderDescriptor>>;
-  /** Deck Shelves joins every provider's games on a shelf over its Recommended source, the highest
-   *  score first, and leaves out the ones the user put off with "Not now"; the focused card says
-   *  why each is there, with its provenance, where the user turned that on. */
+  /** Since contract 5.1, Deck Shelves joins every provider's games on a shelf over its Recommended
+   *  source, the highest score first, and leaves out the ones the user put off with "Not now"; the
+   *  focused card says why each is there, with its provenance, where the user turned that on. On
+   *  5.0 a provider is only listed. */
   registerRecommendationProvider(d: RecommendationProviderDescriptor): Unsubscribe;
   getRegisteredRecommendationProviders(): ReadonlyArray<Listed<RecommendationProviderDescriptor>>;
   /** Deck Shelves draws the badges on the cards on show, up to two a card, and asks again for the

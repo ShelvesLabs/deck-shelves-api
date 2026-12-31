@@ -2,16 +2,19 @@
 // a stand-in API, so a plugin's own tests catch what Deck Shelves would refuse or release.
 
 import type { DeckShelvesIntegration } from "./contract";
+import { OWN_RANGE } from "./own-range";
 import { contractMinor, parseRange, satisfies } from "./range";
 import { reasonsOf } from "./refusals";
 import { createStandInApi, type StandInApi, type StandInRegistration } from "./stand-in";
+import { CONTRACT_VERSION } from "./version";
 
 export type { StandInApi, StandInRegistration } from "./stand-in";
 export { createStandInApi } from "./stand-in";
 
 /** What a check found:
  *  `invalid`, no name, no `onMount` or a range outside the grammar;
- *  `out-of-range`, a range that does not take the contract version;
+ *  `out-of-range`, a range that does not take the contract version, the one `register` fills in
+ *  for an integration without `apiRange` included;
  *  `mount-failed` and `unmount-failed`, a callback that threw, rejected or took too long; the
  *  message says so when only the second mount failed;
  *  `invalid-id`, a descriptor without an id;
@@ -73,12 +76,6 @@ interface Judging {
 
 const MOUNT_MS = 5000;
 
-declare const __PACKAGE_VERSION__: string;
-// Worked out here as the client does, so this entry shares no code with the main one.
-const CONTRACT_VERSION = __PACKAGE_VERSION__.replace(/^(\d+\.\d+)\.\d+$/, "$1.0");
-
-const ownRange = (version: string) => `>=${version} <${Number.parseInt(version, 10) + 1}.0.0`;
-
 // Reads what the plugin made, which may throw as it is read.
 function reading<T>(read: () => T, otherwise: (error: unknown) => T): T {
   try {
@@ -102,6 +99,12 @@ function rangeProblem(range: unknown, version: string): ConformanceProblem | und
   return undefined;
 }
 
+function filledInProblem(version: string): ConformanceProblem | undefined {
+  if (satisfies(OWN_RANGE, version)) return undefined;
+  const message = `without an apiRange, register asks for ${OWN_RANGE}, which does not take ${version}`;
+  return { code: "out-of-range", message };
+}
+
 function judge(
   integration: DeckShelvesIntegration,
   version: string,
@@ -109,7 +112,8 @@ function judge(
   const named = typeof integration?.name === "string" && integration.name !== "";
   if (!named || typeof integration.onMount !== "function")
     return { code: "invalid", message: "an integration needs a name and onMount" };
-  return rangeProblem(integration.apiRange ?? ownRange(version), version);
+  const { apiRange } = integration;
+  return apiRange === undefined ? filledInProblem(version) : rangeProblem(apiRange, version);
 }
 
 async function settle(call: () => unknown, timeout: number): Promise<string | undefined> {

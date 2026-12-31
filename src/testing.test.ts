@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+import { register } from "./client";
 import type { DeckShelvesIntegration, DeckShelvesPublicAPI } from "./contract";
 import { satisfies } from "./range";
 import { checkIntegration, createStandInApi } from "./testing";
 
-const codes = async (integration: DeckShelvesIntegration, contractVersion = "5.1.0") =>
+const codes = async (integration: DeckShelvesIntegration, contractVersion?: string) =>
   (await checkIntegration(integration, { contractVersion, timeout: 50 })).problems.map(
     (p) => p.code,
   );
@@ -65,11 +66,29 @@ describe("checking an integration", () => {
     expect(await checkIntegration({ name: "club", onMount: club })).toMatchObject({ ok: true });
   });
 
+  it("judges an integration without a range by the one register fills in", async () => {
+    const received = vi.fn((_: DeckShelvesIntegration) => () => {});
+    const onMount = vi.fn();
+    vi.stubGlobal("deckShelves", { register: received });
+    register({ name: "club", onMount });
+    vi.unstubAllGlobals();
+    const filled = received.mock.calls[0]?.[0].apiRange;
+
+    const report = await checkIntegration({ name: "club", onMount }, { contractVersion: "5.0.0" });
+    expect(report.problems).toEqual([
+      {
+        code: "out-of-range",
+        message: `without an apiRange, register asks for ${filled}, which does not take 5.0.0`,
+      },
+    ]);
+    expect(onMount).not.toHaveBeenCalled();
+  });
+
   it("refuses what Deck Shelves refuses, without mounting", async () => {
     const onMount = vi.fn();
     expect(await codes({ name: "", onMount })).toEqual(["invalid"]);
     expect(await codes({ name: "club", apiRange: "^5.0.0", onMount })).toEqual(["invalid"]);
-    expect(await codes({ name: "club", apiRange: ">=5.2.0 <6.0.0", onMount })).toEqual([
+    expect(await codes({ name: "club", apiRange: ">=5.2.0 <6.0.0", onMount }, "5.1.0")).toEqual([
       "out-of-range",
     ]);
     expect(onMount).not.toHaveBeenCalled();
