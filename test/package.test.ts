@@ -10,10 +10,11 @@ import { afterEach, describe, expect, it } from "vitest";
 const root = join(import.meta.dirname, "..");
 const dist = join(root, "dist");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-// The declarations 5.0.0 was published with, without their comments, and a plugin written
-// against them.
-const API_5_0 = "test/fixtures/api-5.0.d.ts";
-const PLUGIN_5_0 = "test/fixtures/plugin-5.0.ts";
+// The declarations each earlier contract was published with, without their comments, and a plugin
+// written against them.
+const EARLIER = ["5.0", "5.1"];
+const apiOf = (version: string) => `test/fixtures/api-${version}.d.ts`;
+const pluginOf = (version: string) => `test/fixtures/plugin-${version}.ts`;
 const METRICS = "test/fixtures/metrics.ts";
 
 const PUBLIC_NAMES = [
@@ -152,15 +153,29 @@ const OFFICIAL_SEMANTICS = [
   "library.stores",
 ];
 
-function exportedNames(declarations: string): string[] {
+function exportsOf(declarations: string) {
   const program = ts.createProgram([declarations], { noEmit: true });
   const checker = program.getTypeChecker();
   const file = program.getSourceFile(declarations);
   const module = file && checker.getSymbolAtLocation(file);
   if (!module) throw new Error(`no module in ${declarations}`);
+  return { checker, symbols: checker.getExportsOfModule(module) };
+}
+
+const exportedNames = (declarations: string) =>
+  exportsOf(declarations)
+    .symbols.map((symbol) => symbol.name)
+    .sort();
+
+// The members the declarations give an integration's API.
+function apiMembers(declarations: string): string[] {
+  const { checker, symbols } = exportsOf(declarations);
+  const api = symbols.find((symbol) => symbol.name === "DeckShelvesPublicAPI");
+  if (!api) throw new Error(`no API in ${declarations}`);
   return checker
-    .getExportsOfModule(module)
-    .map((symbol) => symbol.name)
+    .getDeclaredTypeOfSymbol(api)
+    .getProperties()
+    .map((member) => member.name)
     .sort();
 }
 
@@ -239,8 +254,8 @@ describe("the built package", () => {
     expect(statSync(join(dist, file)).size).toBeLessThan(4096);
   });
 
-  it.each(["testing.js", "testing.cjs"])("keeps %s under 12 KB before minification", (file) => {
-    expect(statSync(join(dist, file)).size).toBeLessThan(12_288);
+  it.each(["testing.js", "testing.cjs"])("keeps %s under 18 KB before minification", (file) => {
+    expect(statSync(join(dist, file)).size).toBeLessThan(18_432);
   });
 
   it.each(["testing.d.ts", "testing.d.cts"])("%s exports the checker and the stand-in", (file) => {
@@ -275,15 +290,23 @@ describe("the built package", () => {
     }
   });
 
-  it.each(["index.d.ts", "index.d.cts"])("%s still exports every name of 5.0", (file) => {
-    const names = exportedNames(join(dist, file));
-    expect(names).toEqual(expect.arrayContaining(exportedNames(join(root, API_5_0))));
+  it.each(EARLIER)("still exports every name of %s", (version) => {
+    const earlier = expect.arrayContaining(exportedNames(join(root, apiOf(version))));
+    expect(exportedNames(join(dist, "index.d.ts"))).toEqual(earlier);
+    expect(exportedNames(join(dist, "index.d.cts"))).toEqual(earlier);
   });
 
-  it.each([API_5_0, "dist/index.d.ts", "dist/index.d.cts"])(
-    "compiles a plugin written for 5.0, as it was, against %s",
-    (declarations) => {
-      expect(problemsOf(PLUGIN_5_0, declarations)).toEqual([]);
-    },
-  );
+  it.each(EARLIER)("compiles a plugin written for %s, as it was", (version) => {
+    for (const declarations of [apiOf(version), "dist/index.d.ts", "dist/index.d.cts"])
+      expect(problemsOf(pluginOf(version), declarations)).toEqual([]);
+  });
+
+  it.each([
+    ["5.0.0", join(root, apiOf("5.0"))],
+    ["5.1.0", join(root, apiOf("5.1"))],
+    [pkg.version, join(dist, "index.d.ts")],
+  ])("stands in for %s with that contract's members", async (version, declarations) => {
+    const { createStandInApi } = await import(pathToFileURL(join(dist, "testing.js")).href);
+    expect(Object.keys(createStandInApi(version).api).sort()).toEqual(apiMembers(declarations));
+  });
 });

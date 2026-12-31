@@ -278,20 +278,23 @@ export interface ShelvesApi {
   getSmartShelves(): ReadonlyArray<PublicSmartShelf>;
   subscribeShelves(cb: (shelves: ReadonlyArray<PublicShelf>) => void): Unsubscribe;
   subscribeSmartShelves(cb: (shelves: ReadonlyArray<PublicSmartShelf>) => void): Unsubscribe;
-  /** Re-resolves a shelf now, with the same cue as a manual refresh. Context-aware sources
-   *  don't need it. No-op for an unknown id. */
+  /** Re-resolves a shelf now, with the same cue as a manual refresh. For one shelf by its id: a
+   *  source with other games takes `refreshShelfSource`, a field's new values their provider's
+   *  `subscribe`, and a context-aware source needs none when the focus moves. No-op for an unknown
+   *  id. */
   refreshShelf(shelfId: string): void;
   /** Tells Deck Shelves that a source this mount registered, of any kind, has other games now:
    *  each shelf on show that uses it, inside a composite too, resolves again, without the cue of
-   *  a manual refresh. No-op for any other id, and while the user has the integration turned
-   *  off.
+   *  a manual refresh. It asks no data provider for values again. No-op for any other id, and
+   *  while the user has the integration turned off.
    *
    *  @since 5.1.0 */
   refreshShelfSource(sourceId: string): void;
   /** One page of what a shelf or a smart shelf shows now, the first without `page`. Null when
    *  Deck Shelves holds no result for the id: it holds one only while a row or
    *  `subscribeShelfResult` shows the shelf, and a read never makes it resolve. Null too while the
-   *  user has the integration turned off.
+   *  user has the integration turned off. With Deck Shelves' own Home turned off no row shows a
+   *  shelf, and a subscription still holds its result.
    *
    *  @since 5.1.0 */
   getShelfResult(shelfId: string, page?: PublicShelfResultPage): PublicShelfResult | null;
@@ -299,7 +302,8 @@ export interface ShelvesApi {
    *  at once when there is one, then whenever its `revision` or `stale` changes. A change comes as
    *  two calls: the earlier result with `stale` true, then the new one. Nothing comes while no
    *  shelf has the id, or while the user has the integration turned off; the subscription takes up
-   *  again when it is turned back on.
+   *  again when it is turned back on. It follows a shelf that is off or hidden, and with Deck
+   *  Shelves' own Home turned off.
    *
    *  @since 5.1.0 */
   subscribeShelfResult(shelfId: string, cb: (result: PublicShelfResult) => void): Unsubscribe;
