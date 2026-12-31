@@ -30,9 +30,12 @@ export type FieldDescriptor = FieldValueType & {
    *  know. */
   scope: FieldScope;
   displayName: string;
-  /** Where Deck Shelves offers the field: conditions, sorts, widgets. One or more. */
+  /** Where Deck Shelves offers the field: conditions, sorts, widgets. Empty for a field that only
+   *  the provider's own aliases read, which no editor lists. A contract before 5.2 asks for one or
+   *  more, and refuses the whole provider for an empty list. */
   uses: ReadonlyArray<"filter" | "sort" | "widget">;
-  /** Seconds after which a value counts as stale. */
+  /** Seconds after which a known value counts as old: it is asked for again the next time it is
+   *  read. Without it, a value holds until `subscribe` names it. */
   maxAge?: number;
   /** Whether the value differs between accounts; only then does a query carry the account. */
   dependsOnAccount: boolean;
@@ -72,7 +75,8 @@ export interface DataEnvelope {
   cells: Readonly<Record<string, Readonly<Record<string, DataCell>>>>;
   /** False when a cell asked for is missing; Deck Shelves reads it as unknown. */
   complete: boolean;
-  /** True when the provider could not reach its source. */
+  /** True when the provider could not reach its source. The answer is kept as any other: name its
+   *  values through `subscribe` once the source is back. */
   offline?: boolean;
 }
 
@@ -220,12 +224,17 @@ export interface FilterAlias {
    *  without it, the condition is left unread. */
   ifUnreadable?: boolean;
   /** The options a condition on the type stores, in the order an editor shows them, with the
-   *  shapes of a source's parameters: the editor draws one row for each, and a stored value
-   *  outside its option's shape reads as unreadable. A label translates under
-   *  `integration_<filterType>.<name>`.
+   *  shapes of a source's parameters: the editor draws one row for each, a condition that stores
+   *  no value for one reads its `default`, and a stored value outside its option's shape reads as
+   *  unreadable. A label translates under `integration_<filterType>.<name>`.
    *
    *  @since 5.1.0 */
   options?: ReadonlyArray<ShelfSourceParameter>;
+  /** False keeps the type out of what the editor offers: conditions saved on it are read, named
+   *  and edited as before, and no new one starts on it. Offered when left out.
+   *
+   *  @since 5.2.0 */
+  listed?: false;
 }
 
 /** One part of a sort alias: a field's value, or whether an app passes a condition (those that
@@ -248,6 +257,11 @@ export interface SortAlias {
    *  of its own, a composite's joined set counting as `composite`. On any other, the key orders
    *  by name. Every kind when left out. */
   sourceTypes?: ReadonlyArray<PublicShelfSource["type"]>;
+  /** False keeps the key out of what the editor offers: a shelf that sorts by it goes on so, with
+   *  its name shown. Offered when left out.
+   *
+   *  @since 5.2.0 */
+  listed?: false;
 }
 
 /** Reads a stored visibility or trigger rule of `ruleKind` as conditions on the provider's device
@@ -273,9 +287,11 @@ export interface DataProviderDescriptor {
   /** Every field the provider gives values for. */
   fields: ReadonlyArray<FieldDescriptor>;
   /** Answers every entity and field asked in one call; `signal` aborts when the answer is no
-   *  longer needed. */
+   *  longer needed. Deck Shelves keeps the answer, unknown values included, and asks only for what
+   *  it does not hold, what is past its `maxAge` and what `subscribe` named. */
   resolve(query: DataQuery, signal: AbortSignal): Promise<DataEnvelope>;
-  /** Tells Deck Shelves which values to ask for again. */
+  /** Tells Deck Shelves which values to ask for again. The shelves on show that read them resolve
+   *  again on their own, with no refresh call. */
   subscribe?(onChange: (change: DataChange) => void): Unsubscribe;
   /** Filter types, sort keys and rule kinds read as conditions and sorts on the provider's
    *  fields. */

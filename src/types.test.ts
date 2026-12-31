@@ -886,6 +886,22 @@ describe("Deck Shelves public API", () => {
     }>().not.toExtend<SortAlias>();
   });
 
+  it("lets an alias leave the editor's lists, and offers it otherwise", () => {
+    expectTypeOf<FilterAlias["listed"]>().toEqualTypeOf<false | undefined>();
+    expectTypeOf<SortAlias["listed"]>().toEqualTypeOf<false | undefined>();
+  });
+
+  it("takes a field no editor lists", () => {
+    expectTypeOf<{
+      id: "acme.tieBreak";
+      scope: "game";
+      type: "number";
+      displayName: "Tie break";
+      uses: [];
+      dependsOnAccount: false;
+    }>().toExtend<FieldDescriptor>();
+  });
+
   it("declares the import and export shapes and their members", () => {
     expectTypeOf<ImportTarget>().toEqualTypeOf<"shelves" | "smart_shelves">();
     expectTypeOf<ExternalImportTypeDescriptor["target"]>().toEqualTypeOf<
@@ -1328,6 +1344,7 @@ describe("Deck Shelves public API", () => {
 
   it("declares the integration with its range and the global with its version text", () => {
     expectTypeOf<DeckShelvesIntegration["name"]>().toBeString();
+    expectTypeOf<DeckShelvesIntegration["displayName"]>().toEqualTypeOf<string | undefined>();
     expectTypeOf<DeckShelvesIntegration["version"]>().toEqualTypeOf<string | undefined>();
     expectTypeOf<DeckShelvesIntegration["apiRange"]>().toEqualTypeOf<string | undefined>();
     expectTypeOf<DeckShelvesIntegration["onMount"]>().toEqualTypeOf<

@@ -77,6 +77,12 @@ export interface DeckShelvesPublicAPI
 export interface DeckShelvesIntegration {
   /** Names the integration in diagnostics; one name stands at a time. */
   name: string;
+  /** The name Deck Shelves shows for the plugin, and the one `getIntegrations` and
+   *  `subscribeIntegrations` give; `name` when left out. A text registered under
+   *  `integration_<name>` translates it.
+   *
+   *  @since 5.2.0 */
+  displayName?: string;
   /** Shown in diagnostics only. */
   version?: string;
   /** The contract versions the integration works with, such as ">=5.0.0 <6.0.0": comparators

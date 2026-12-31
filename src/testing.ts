@@ -2,7 +2,8 @@
 // a stand-in API, so a plugin's own tests catch what Deck Shelves would refuse or release.
 
 import type { DeckShelvesIntegration } from "./contract";
-import { parseRange, satisfies } from "./range";
+import { contractMinor, parseRange, satisfies } from "./range";
+import { reasonsOf } from "./refusals";
 import { createStandInApi, type StandInApi, type StandInRegistration } from "./stand-in";
 
 export type { StandInApi, StandInRegistration } from "./stand-in";
@@ -11,13 +12,19 @@ export { createStandInApi } from "./stand-in";
 /** What a check found:
  *  `invalid`, no name, no `onMount` or a range outside the grammar;
  *  `out-of-range`, a range that does not take the contract version;
- *  `mount-failed` and `unmount-failed`, a callback that threw, rejected or took too long;
+ *  `mount-failed` and `unmount-failed`, a callback that threw, rejected or took too long; the
+ *  message says so when only the second mount failed;
  *  `invalid-id`, a descriptor without an id;
  *  `duplicate-id`, two registrations of one kind under one id; Deck Shelves takes the second and
  *  drops the first, so this points at a slip rather than a refusal;
  *  `foreign-id`, a field or metric id outside its provider's, or a provider id with a dot;
+ *  `refused`, a data provider or a shelf source refused for what it declares, with the reason: a
+ *  field of an unknown shape, an alias that reads a field the provider does not declare, a
+ *  parameter whose default it does not take;
  *  `late-call`, a call through the API after the mount ended;
  *  `remount-differs`, a second mount that registers other ids than the first.
+ *
+ *  A later version may add codes. `refused` is new in 5.2.0.
  *
  *  @since 5.1.0 */
 export type ConformanceCode =
@@ -28,6 +35,7 @@ export type ConformanceCode =
   | "invalid-id"
   | "duplicate-id"
   | "foreign-id"
+  | "refused"
   | "late-call"
   | "remount-differs";
 
@@ -56,6 +64,13 @@ export interface ConformanceReport {
 
 type Found = ConformanceProblem[];
 
+interface Judging {
+  /** The contract's minor. */
+  readonly minor: number;
+  /** How long a mount or an unmount may take. */
+  readonly timeout: number;
+}
+
 const MOUNT_MS = 5000;
 
 declare const __PACKAGE_VERSION__: string;
@@ -64,9 +79,24 @@ const CONTRACT_VERSION = __PACKAGE_VERSION__.replace(/^(\d+\.\d+)\.\d+$/, "$1.0"
 
 const ownRange = (version: string) => `>=${version} <${Number.parseInt(version, 10) + 1}.0.0`;
 
-function rangeProblem(range: string, version: string): ConformanceProblem | undefined {
-  if (!parseRange(range))
-    return { code: "invalid", message: `range outside the grammar: ${range}` };
+// Reads what the plugin made, which may throw as it is read.
+function reading<T>(read: () => T, otherwise: (error: unknown) => T): T {
+  try {
+    return read();
+  } catch (error) {
+    return otherwise(error);
+  }
+}
+
+const messageOf = (error: unknown) =>
+  reading(
+    () => String(error instanceof Error ? error.message : error),
+    () => "",
+  ) || "an error without a message";
+
+function rangeProblem(range: unknown, version: string): ConformanceProblem | undefined {
+  if (typeof range !== "string" || !parseRange(range))
+    return { code: "invalid", message: `range outside the grammar: ${String(range)}` };
   if (!satisfies(range, version))
     return { code: "out-of-range", message: `${range} does not take ${version}` };
   return undefined;
@@ -81,8 +111,6 @@ function judge(
     return { code: "invalid", message: "an integration needs a name and onMount" };
   return rangeProblem(integration.apiRange ?? ownRange(version), version);
 }
-
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 async function settle(call: () => unknown, timeout: number): Promise<string | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -100,14 +128,21 @@ async function settle(call: () => unknown, timeout: number): Promise<string | un
   return outcome;
 }
 
-const idOf = (r: StandInRegistration) => (r.descriptor as { id?: unknown } | null)?.id;
+// The id, or none for one that is not text.
+const idOf = ({ descriptor }: StandInRegistration): string =>
+  reading(
+    () => {
+      const { id } = descriptor as { id: unknown };
+      return typeof id === "string" ? id : "";
+    },
+    () => "",
+  );
 const KEYED = (r: StandInRegistration) => r.member !== "registerTranslations";
+const keyOf = (r: StandInRegistration) => `${r.member} ${idOf(r)}`;
 
 function idProblem(r: StandInRegistration, seen: Set<string>): ConformanceProblem | undefined {
-  const id = idOf(r);
-  const key = `${r.member} ${String(id)}`;
-  if (typeof id !== "string" || id === "")
-    return { code: "invalid-id", message: `${r.member} without an id` };
+  const key = keyOf(r);
+  if (!idOf(r)) return { code: "invalid-id", message: `${r.member} without an id` };
   if (seen.has(key)) return { code: "duplicate-id", message: key };
   seen.add(key);
   return undefined;
@@ -115,7 +150,7 @@ function idProblem(r: StandInRegistration, seen: Set<string>): ConformanceProble
 
 function checkIds(registered: readonly StandInRegistration[], found: Found) {
   const seen = new Set<string>();
-  for (const r of registered.filter(KEYED)) {
+  for (const r of registered) {
     const problem = idProblem(r, seen);
     if (problem) found.push(problem);
   }
@@ -127,36 +162,43 @@ const NESTED: Readonly<Record<string, string>> = {
   registerHistoryProvider: "metrics",
 };
 
-function nestedProblems(r: StandInRegistration): ConformanceProblem[] {
+function foreignIds(id: string, items: unknown): string[] {
+  const ids = Array.isArray(items) ? items.map((item) => String(item?.id)) : [];
+  const outside = ids.filter((each) => !each.startsWith(`${id}.`) || each === `${id}.`);
+  const dotted = id.includes(".") ? [`${id} holds a dot`] : [];
+  return [...dotted, ...outside.map((each) => `${each} is not under ${id}`)];
+}
+
+function descriptorProblems(r: StandInRegistration, minor: number): ConformanceProblem[] {
   const d = r.descriptor as Record<string, unknown>;
-  const id = String(d.id);
-  const items = (d[NESTED[r.member] as string] ?? []) as ReadonlyArray<{ id?: unknown }>;
-  const outside = items
-    .filter((item) => !String(item.id).startsWith(`${id}.`))
-    .map(
-      (item): ConformanceProblem => ({
-        code: "foreign-id",
-        message: `${String(item.id)} is not under ${id}`,
-      }),
+  const nested = NESTED[r.member];
+  const foreign = nested ? foreignIds(idOf(r), d[nested]) : [];
+  return [
+    ...foreign.map((message) => ({ code: "foreign-id", message }) as const),
+    ...reasonsOf(r.member, d, minor).map((reason) => refused(r, reason)),
+  ];
+}
+
+const refused = (r: StandInRegistration, reason: string): ConformanceProblem => ({
+  code: "refused",
+  message: `${keyOf(r)}: ${reason}`,
+});
+
+function checkRegistered(registered: readonly StandInRegistration[], minor: number, found: Found) {
+  checkIds(registered, found);
+  for (const r of registered.filter(idOf))
+    found.push(
+      ...reading(
+        () => descriptorProblems(r, minor),
+        (error) => [refused(r, messageOf(error))],
+      ),
     );
-  const dotted: ConformanceProblem[] = id.includes(".")
-    ? [{ code: "foreign-id", message: `${id} holds a dot` }]
-    : [];
-  return [...dotted, ...outside];
 }
-
-function checkNested(registered: readonly StandInRegistration[], found: Found) {
-  for (const r of registered.filter((entry) => entry.member in NESTED))
-    found.push(...nestedProblems(r));
-}
-
-const keysOf = (registered: readonly StandInRegistration[]) =>
-  registered.filter(KEYED).map((r) => `${r.member} ${String(idOf(r))}`);
 
 async function mountOnce(
   integration: DeckShelvesIntegration,
   stand: StandInApi,
-  timeout: number,
+  { minor, timeout }: Judging,
   found: Found,
 ): Promise<string[] | undefined> {
   const failed = await settle(() => integration.onMount(stand.api), timeout);
@@ -165,14 +207,21 @@ async function mountOnce(
     stand.end();
     return undefined;
   }
-  const registered = stand.registrations();
-  checkIds(registered, found);
-  checkNested(registered, found);
+  const registered = stand.registrations().filter(KEYED);
+  checkRegistered(registered, minor, found);
   const ended = await settle(() => integration.onUnmount?.(), timeout);
   if (ended) found.push({ code: "unmount-failed", message: ended });
   stand.end();
-  return keysOf(registered);
+  return registered.map(keyOf);
 }
+
+const CALLBACKS: readonly ConformanceCode[] = ["mount-failed", "unmount-failed"];
+
+// The callbacks that failed on the second mount alone.
+const failedAgain = (second: Found, first: Found): Found =>
+  second
+    .filter(({ code }) => CALLBACKS.includes(code) && !first.some((p) => p.code === code))
+    .map(({ code, message }) => ({ code, message: `on the second mount: ${message}` }));
 
 const sameList = (a: readonly string[], b: readonly string[]) =>
   [...a].sort().join("\n") === [...b].sort().join("\n");
@@ -194,21 +243,27 @@ export async function checkIntegration(
   options: ConformanceOptions = {},
 ): Promise<ConformanceReport> {
   const version = options.contractVersion ?? CONTRACT_VERSION;
-  const refused = judge(integration, version);
-  if (refused) return { ok: false, problems: [refused], registered: [] };
+  const problem = reading(
+    () => judge(integration, version),
+    (error): ConformanceProblem => ({ code: "invalid", message: messageOf(error) }),
+  );
+  if (problem) return { ok: false, problems: [problem], registered: [] };
   const found = await mountTwice(integration, version, options.timeout ?? MOUNT_MS);
   return { ok: found.problems.length === 0, ...found };
 }
 
 async function mountTwice(integration: DeckShelvesIntegration, version: string, timeout: number) {
   const problems: Found = [];
+  const judging = { minor: contractMinor(version), timeout };
   const first = createStandInApi(version);
-  const registered = (await mountOnce(integration, first, timeout, problems)) ?? [];
+  const registered = (await mountOnce(integration, first, judging, problems)) ?? [];
   // A timer the plugin left behind would call after the end.
   await new Promise((resolve) => setTimeout(resolve, 0));
   if (first.lateCalls > 0)
     problems.push({ code: "late-call", message: `${first.lateCalls} calls after the end` });
-  const again = await mountOnce(integration, createStandInApi(version), timeout, []);
+  const second: Found = [];
+  const again = await mountOnce(integration, createStandInApi(version), judging, second);
+  problems.push(...failedAgain(second, problems));
   if (again && !sameList(again, registered))
     problems.push({ code: "remount-differs", message: "the second mount registered other ids" });
   return { problems, registered };

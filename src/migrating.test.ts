@@ -10,6 +10,7 @@ import type {
   DeckShelvesPublicAPI,
   ExternalSavedFilterDescriptor,
   ExternalShelfSourceDescriptor,
+  FieldDescriptor,
   FilterAlias,
   PublicShelf,
   PublicShelfResult,
@@ -210,6 +211,22 @@ function drawsBadges(api: DeckShelvesPublicAPI) {
   return api.getCapabilities?.().providers.badgeProvider === "used";
 }
 
+function tieBreakUses(api: DeckShelvesPublicAPI): FieldDescriptor["uses"] {
+  const minor = Number(api.getEnvironment().contractVersion.split(".")[1]);
+  return minor < 2 ? ["sort"] : [];
+}
+
+const retiredTopRated: FilterAlias = {
+  filterType: "my-plugin.top-rated",
+  displayName: "Top rated",
+  listed: false,
+  condition: {
+    field: "my-plugin.stars",
+    operator: "greaterThanOrEqual",
+    value: { option: "stars", default: 4 },
+  },
+};
+
 function shelfOn(id: string, source: PublicShelf["source"]): PublicShelf {
   return { id, title: id, enabled: true, hidden: false, source };
 }
@@ -327,6 +344,55 @@ describe("the migration guide's examples", () => {
       false,
     ]);
   });
+
+  it.each([
+    ["5.0.0", ["sort"]],
+    ["5.1.0", ["sort"]],
+    ["5.2.0", []],
+  ])("fills in the uses of a field only an alias reads on %s", (contractVersion, uses) => {
+    const api = { getEnvironment: () => ({ contractVersion }) } as unknown as DeckShelvesPublicAPI;
+    expect(tieBreakUses(api)).toEqual(uses);
+  });
+
+  it.each(["5.0.0", "5.1.0", "5.2.0"])(
+    "registers a retired filter type on %s",
+    async (contract) => {
+      const report = await checkIntegration(
+        {
+          name: "my-plugin",
+          apiRange: ">=5.0.0 <6.0.0",
+          onMount(api) {
+            api.registerDataProvider({
+              id: "my-plugin",
+              displayName: "My ratings",
+              fields: [
+                {
+                  id: "my-plugin.stars",
+                  scope: "game",
+                  type: "number",
+                  displayName: "Stars",
+                  uses: ["filter", "sort"],
+                  dependsOnAccount: false,
+                },
+                {
+                  id: "my-plugin.votes",
+                  scope: "game",
+                  type: "number",
+                  displayName: "Votes",
+                  uses: tieBreakUses(api),
+                  dependsOnAccount: false,
+                },
+              ],
+              aliases: [retiredTopRated],
+              resolve: (query, signal) => ratingCells(query.entities, signal),
+            });
+          },
+        },
+        { contractVersion: contract },
+      );
+      expect(report.problems).toEqual([]);
+    },
+  );
 
   it("checks an integration with no Deck Shelves", async () => {
     const twice: DeckShelvesIntegration = {

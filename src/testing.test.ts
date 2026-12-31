@@ -89,6 +89,56 @@ describe("checking an integration", () => {
     expect(await codes({ name: "a", onMount: club, onUnmount: boom })).toEqual(["unmount-failed"]);
   });
 
+  const boom = () => {
+    throw new Error("boom");
+  };
+  const onlyThen = (time: number, call: () => unknown): (() => void) => {
+    let calls = 0;
+    return () => (++calls === time ? call() : undefined);
+  };
+  const problemsOf = async (onMount: () => void, onUnmount?: () => void) =>
+    (await checkIntegration({ name: "a", onMount, onUnmount }, { timeout: 50 })).problems;
+
+  it.each([
+    ["throws", boom, "boom"],
+    ["rejects", () => Promise.reject(new Error("no")), "no"],
+    ["does not settle", () => new Promise(() => {}), "took more than 50 ms"],
+  ])("says a mount or an unmount %s on the second mount alone", async (_, call, reason) => {
+    const message = `on the second mount: ${reason}`;
+    expect(await problemsOf(onlyThen(2, call))).toEqual([{ code: "mount-failed", message }]);
+    expect(await problemsOf(() => {}, onlyThen(2, call))).toEqual([
+      { code: "unmount-failed", message },
+    ]);
+  });
+
+  it("reports a callback that fails on both mounts once, as the first did", async () => {
+    const first = (code: string) => [{ code, message: "boom" }];
+    expect(await problemsOf(boom)).toEqual(first("mount-failed"));
+    expect(await problemsOf(() => {}, boom)).toEqual(first("unmount-failed"));
+  });
+
+  it("reports a second mount that fails because the first never ended", async () => {
+    let mounted = false;
+    const onMount = () => {
+      if (mounted) throw new Error("mounted already");
+      mounted = true;
+    };
+    expect(await problemsOf(onMount, boom)).toEqual([
+      { code: "unmount-failed", message: "boom" },
+      { code: "mount-failed", message: "on the second mount: mounted already" },
+    ]);
+  });
+
+  it("reports an error that says nothing or cannot be read", async () => {
+    const thrown = (error: unknown) => () => {
+      throw error;
+    };
+    expect(await codes({ name: "a", onMount: thrown(new Error()) })).toEqual(["mount-failed"]);
+    expect(await codes({ name: "a", onMount: thrown(Object.create(null)) })).toEqual([
+      "mount-failed",
+    ]);
+  });
+
   it("reports ids missing, repeated or outside their provider", async () => {
     const found = await codes({
       name: "a",
@@ -135,7 +185,96 @@ describe("checking an integration", () => {
   });
 });
 
+// What a plugin in JavaScript may do, where no type stops it.
+const loose = (onMount: (api: Record<string, (...args: unknown[]) => unknown>) => unknown) =>
+  ({ name: "a", onMount }) as unknown as DeckShelvesIntegration;
+
+describe("a plugin the types do not hold", () => {
+  it.each([
+    ["registerDataProvider without a descriptor", [], "invalid-id"],
+    ["registerDataProvider with fields that are no list", [{ id: "a", fields: "x" }], "refused"],
+    [
+      "registerDataProvider with an empty field",
+      [{ id: "a", fields: [null], resolve() {} }],
+      "foreign-id",
+    ],
+    ["registerDataProvider with an id that is no text", [{ id: {} }], "invalid-id"],
+    [
+      "registerDataProvider with fields that throw",
+      [
+        {
+          id: "a",
+          get fields() {
+            throw new Error("no");
+          },
+        },
+      ],
+      "refused",
+    ],
+    [
+      "registerDataProvider with an id that throws",
+      [
+        {
+          get id() {
+            throw new Error("no");
+          },
+        },
+      ],
+      "invalid-id",
+    ],
+  ])("is reported for %s", async (_, args, code) => {
+    expect(await codes(loose((api) => void api.registerDataProvider?.(...args)))).toEqual([code]);
+  });
+
+  it("is reported for a range that is no text", async () => {
+    const integration = { name: "a", apiRange: 5, onMount() {} };
+    expect(await codes(integration as unknown as DeckShelvesIntegration)).toEqual(["invalid"]);
+  });
+
+  it("passes with metrics that are no list, which Deck Shelves reads as none", async () => {
+    const mounted = loose((api) => void api.registerHistoryProvider?.({ id: "a", metrics: 1 }));
+    expect(await codes(mounted)).toEqual([]);
+  });
+
+  it("is reported for a member no contract has", async () => {
+    const report = await checkIntegration(loose((api) => api.registerDataProvder?.({ id: "a" })));
+    expect(report.registered).toEqual([]);
+    const called = loose((api) => (api.registerDataProvder as () => void)());
+    expect(await codes(called)).toEqual(["mount-failed"]);
+  });
+});
+
 describe("the stand-in API", () => {
+  it("goes through a promise, as any value does", async () => {
+    const { api } = createStandInApi("5.1.0");
+    expect(await Promise.resolve(api)).toBe(api);
+    const report = await checkIntegration({
+      name: "a",
+      onMount: (async (given: DeckShelvesPublicAPI) => given) as unknown as () => Promise<void>,
+    });
+    expect(report.problems).toEqual([]);
+  });
+
+  it("holds the members of the contract asked, and no other", () => {
+    const [first, later] = [createStandInApi("5.0.0").api, createStandInApi("5.1.0").api];
+    expect("registerDataProvider" in first).toBe(true);
+    expect("getCapabilities" in first).toBe(false);
+    expect(first.registerBadgeProvider).toBeUndefined();
+    expect("getCapabilities" in later).toBe(true);
+    expect("registerDataProvder" in later).toBe(false);
+  });
+
+  it.each(["5.1.0-rc.1", "6.0.0", "latest"])("holds the members of 5.1 for %s", (version) => {
+    expect("getCapabilities" in createStandInApi(version).api).toBe(true);
+  });
+
+  it("fails the mount of a plugin that needs a later member on an earlier contract", async () => {
+    const onMount = (api: DeckShelvesPublicAPI) => void api.getCapabilities();
+    const apiRange = ">=5.0.0 <6.0.0";
+    expect(await codes({ name: "a", apiRange, onMount }, "5.0.0")).toEqual(["mount-failed"]);
+    expect(await codes({ name: "a", apiRange, onMount }, "5.1.0")).toEqual([]);
+  });
+
   it("keeps registrations until each is cancelled, and reads empty", () => {
     const stand = createStandInApi("5.1.0");
     const stop = stand.api.registerTranslations("en", { "a.b": "B" });
@@ -152,6 +291,42 @@ describe("the stand-in API", () => {
     expect(stand.api.getSettingsSnapshot().enabled).toBe(true);
     expect(stand.api.getCapabilities().providers).toEqual({});
     stand.api.subscribeShelves(() => {})();
+  });
+
+  it("hands back the cancel of a plugin's texts since 5.1, and nothing on 5.0", () => {
+    const texts = (version: string) => {
+      const stand = createStandInApi(version);
+      const given = () => stand.api.registerTranslations("en", { "a.b": "B" });
+      const held = given();
+      const members = stand.registrations().map((r) => r.member);
+      stand.end();
+      return { held, members, late: given(), after: stand.registrations(), calls: stand.lateCalls };
+    };
+    const members = ["registerTranslations"];
+    const cancel = expect.any(Function);
+    expect(texts("5.0.0")).toEqual({
+      held: undefined,
+      members,
+      late: undefined,
+      after: [],
+      calls: 1,
+    });
+    for (const version of ["5.1.0", "5.2.0"])
+      expect(texts(version)).toEqual({ held: cancel, members, late: cancel, after: [], calls: 1 });
+  });
+
+  it("fails a plugin that cancels its texts on 5.0", async () => {
+    let stop = () => {};
+    const plugin: DeckShelvesIntegration = {
+      name: "a",
+      apiRange: ">=5.0.0 <6.0.0",
+      onMount(api) {
+        stop = api.registerTranslations("en", { "a.b": "B" });
+      },
+      onUnmount: () => stop(),
+    };
+    expect(await codes(plugin, "5.0.0")).toEqual(["unmount-failed"]);
+    expect(await codes(plugin, "5.1.0")).toEqual([]);
   });
 
   it("answers nothing and counts every call once ended", async () => {

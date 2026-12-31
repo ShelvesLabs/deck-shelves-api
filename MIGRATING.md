@@ -222,7 +222,8 @@ api.registerDataProvider({
 ```
 
 Each alias's `displayName` is the name the editor shows for the type or key, as `label` was; a
-text registered as `integration_<id>`, such as `integration_my-plugin.top-rated`, translates it.
+text registered as `integration_<id>`, such as `integration_my-plugin.top-rated`, translates it
+(every key is in the [README](README.md#names-in-the-users-language)).
 
 Deck Shelves 3.5 reads a condition saved on the 4.x type as
 `{ filter: "my-plugin.top-rated", options, negate }`: the type's `params` as `options`, `inverted`
@@ -343,10 +344,12 @@ api.registerSavedFilter({
   filter type becomes an alias only when its answer is a condition on values the plugin gives per
   game, read from its options through defaults, tables, factors and choices. One that mixed Deck
   Shelves' app data with the plugin's has to give that data as fields of its own.
-- **A filter type of its own in the editor.** `defaultParams`, `invertible` and `renderEditor`
+- **A filter type that draws its own editor.** `defaultParams`, `invertible` and `renderEditor`
   went with it. Deck Shelves offers a plugin's alias under its `displayName`, or its id without
-  one, with no options, so a condition added there reads each option's default. New conditions
-  belong on fields, which have a display name and may bring `renderEditor`.
+  one. On contract 5.0 it has no options there, so a condition added in the editor reads the
+  default the alias gives each option; since 5.1 the alias declares its `options`, the editor
+  draws a row for each, and a condition that stores no value for one reads the declared `default`.
+  New conditions belong on fields, which have a display name and may bring `renderEditor`.
 - **Untyped metadata.** A field's value is a flag, a number, text or a list of texts.
 - **Two reads about other plugins:** the check for a library tab plugin and the theme toggle of the
   settings snapshot have no replacement.
@@ -499,6 +502,7 @@ It refuses a range outside the grammar or one that does not take the contract, m
 integration on a stand-in API, unmounts it, mounts it again, and reports a mount or unmount that
 throws or does not settle, ids that are empty, repeated or outside the plugin's own, calls after
 the end, and a second mount that registers other ids. `createStandInApi` gives the stand-in alone.
+Version 5.2 [checks more](#a-stricter-check).
 
 ### Supporting both versions
 
@@ -530,3 +534,60 @@ function isOnPicks({ source }: PublicShelf) {
   return source.type === "external" && source.sourceId === PICKS;
 }
 ```
+
+## From 5.1 to 5.2
+
+Version 5.2 only adds to 5.1. A plugin built with an earlier 5.x package has nothing to change, and
+nothing it registered looks different. One that installs 5.2 names its `apiRange` to stay on the
+earlier contracts, [as with 5.1](#supporting-both-versions).
+
+### New in 5.2
+
+| Member or type | What it is |
+| --- | --- |
+| `DeckShelvesIntegration.displayName` | The name Deck Shelves shows for the plugin, and `getIntegrations` and `subscribeIntegrations` give, in place of `name`; a text registered under `integration_<name>` comes before it |
+| `FilterAlias.listed`, `SortAlias.listed` | `false` keeps a filter type or a sort key out of what the editor offers, while the shelves that use it go on, named and editable |
+| `FieldDescriptor.uses` may be empty | A field only the provider's own aliases read, which no editor lists |
+| `refused` in `ConformanceCode` | A data provider or a source's parameters that Deck Shelves would refuse, with its reason |
+
+An earlier contract ignores `displayName` and `listed`, so a plugin that supports it may set them.
+An empty `uses` is another matter: a contract before 5.2 refuses the whole provider for it. Fill it
+in there:
+
+```ts
+function tieBreakUses(api: DeckShelvesPublicAPI): FieldDescriptor["uses"] {
+  const minor = Number(api.getEnvironment().contractVersion.split(".")[1]);
+  return minor < 2 ? ["sort"] : [];
+}
+```
+
+### Retiring a filter type or a sort key
+
+A plugin that moved a filter type to a field keeps the alias, so the conditions users saved go on,
+and stops offering it for new ones:
+
+```ts
+const topRated: FilterAlias = {
+  filterType: "my-plugin.top-rated",
+  displayName: "Top rated",
+  listed: false,
+  condition: {
+    field: "my-plugin.stars",
+    operator: "greaterThanOrEqual",
+    value: { option: "stars", default: 4 },
+  },
+};
+```
+
+### A stricter check
+
+`checkIntegration` used to pass some providers that Deck Shelves refuses, so a test that passed on
+5.1 may report `refused` on 5.2: a repeated field, an `enum` without values, a `duration` without a
+unit, an alias that reads a field the provider does not declare, or an option or a parameter out of
+its shape. Deck Shelves already refused each of them. A mount or an unmount that fails only the
+second time is now `mount-failed` or `unmount-failed` too, and the message says so.
+
+`createStandInApi` and `checkIntegration` also follow the contract version they are given. On
+`"5.0.0"` the stand-in lacks the members that came with 5.1 and `registerTranslations` returns
+nothing, as in the real API. A member no contract has is `undefined`, so a plugin that calls one
+fails its mount.

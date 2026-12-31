@@ -218,7 +218,7 @@ export interface RecommendationProviderDescriptor {
   displayName: string;
   /** Shown in diagnostics only. */
   version?: string | number;
-  /** The section header the host groups this provider under. */
+  /** The section header the host groups this provider under, as ready text. */
   category?: string;
   /** Up to `limit` recommended games. `signal` aborts when a newer request supersedes this one. */
   resolve(
@@ -227,7 +227,8 @@ export interface RecommendationProviderDescriptor {
   ): Promise<ReadonlyArray<RecommendationEntry>> | ReadonlyArray<RecommendationEntry>;
 }
 
-/** One recommended game. */
+/** One recommended game. Its texts are shown as given: pick their language by
+ *  `getEnvironment().locale`. */
 export interface RecommendationEntry {
   /** The recommended game's app id. */
   appid: number;
@@ -245,7 +246,8 @@ export interface RecommendationEntry {
   confidence?: "observed" | "estimated";
 }
 
-/** A mark a plugin puts on a game's card.
+/** A mark a plugin puts on a game's card. Its text is shown as given: pick its language by
+ *  `getEnvironment().locale`.
  *
  *  @since 5.1.0 */
 export interface GameBadge {

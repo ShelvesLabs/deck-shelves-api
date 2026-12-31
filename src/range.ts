@@ -96,3 +96,10 @@ export function satisfies(range: string, version: string): boolean {
   if (!sets || !parsed) return false;
   return sets.some((set) => satisfiesSet(set, parsed));
 }
+
+/** The minor of a version 5 contract; past every minor for a version of another major or outside
+ *  the grammar. */
+export function contractMinor(version: string): number {
+  const core = parseVersion(version)?.core;
+  return core?.[0] === 5 ? core[1] : Number.POSITIVE_INFINITY;
+}
