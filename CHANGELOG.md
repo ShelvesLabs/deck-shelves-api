@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.2.0 - 2026-12-31
+
+- Update the development dependencies
+- Name integrations, retire aliases and check providers in tests
+
 ## 5.1.0 - 2026-12-30
 
 - Add a dry-run input to the repository settings caller
