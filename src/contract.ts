@@ -29,6 +29,7 @@ import type { Unsubscribe } from "./common";
  *  ```ts
  *  register({
  *    name: "my-plugin",
+ *    apiRange: ">=5.0.0 <6.0.0",
  *    onMount(api) {
  *      api.registerShelfSource({ id: "my-plugin/picks", label: "Picks", resolve: () => [220, 620] });
  *      api.subscribeShelves((shelves) => console.log(shelves.length));
@@ -87,8 +88,9 @@ export interface DeckShelvesIntegration {
   version?: string;
   /** The contract versions the integration works with, such as ">=5.0.0 <6.0.0": comparators
    *  `>=`, `>`, `<=`, `<` or `=` with full versions, joined by spaces, and sets joined by `||`.
-   *  Deck Shelves mounts it only when its contract version is in range. `register` fills in its
-   *  own when this is left out.
+   *  Deck Shelves mounts it only when its contract version is in range. When this is left out,
+   *  `register` fills in its own, which starts at this package's version and so leaves the earlier
+   *  contracts out: declare it.
    *
    *  A pre-release contract, such as `5.1.0-rc.1`, is in range only when the range names a
    *  pre-release of the same version, as `>=5.1.0-0 <6.0.0` does. */

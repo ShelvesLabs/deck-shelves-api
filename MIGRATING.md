@@ -9,8 +9,8 @@ and Deck Shelves 3.4.x is the last line on contract 4.
 
 Most of the API: shelf sources, the shelf, profile and settings reads, import and export, search,
 the side menu, statistics, focus, asset URLs and translations. A plugin that uses nothing the
-tables below list as changed or removed installs version 5 and is done: `register` fills in the
-`apiRange` that Deck Shelves 3.5 asks for.
+tables below list as changed or removed installs version 5, declares `apiRange: ">=5.0.0 <6.0.0"`
+and is done.
 
 ## Versions and `apiRange`
 
@@ -19,7 +19,9 @@ version; one it refuses is listed in its diagnostics with the reason, and nothin
 registered. Deck Shelves 3.4.x does not read `apiRange`: it mounts every integration with API 4.
 
 - Left out, `apiRange` is filled in by `register`: from the package's contract version up to the
-  next major. The 4.x client hands no range, so Deck Shelves 3.5 refuses what it registers.
+  next major. That leaves the earlier contracts out, so declare the range:
+  `apiRange: ">=5.0.0 <6.0.0"` takes every 5.x.
+- The 4.x client hands no range, so Deck Shelves 3.5 refuses what it registers.
 - A pre-release contract, such as `5.1.0-rc.1`, satisfies only a range that names a pre-release
   of the same version: `>=5.1.0-0 <6.0.0` does, and so does the range a pre-release client fills
   in; `>=5.1.0 <6.0.0` does not.
@@ -391,12 +393,13 @@ accepts 5.1, Deck Shelves mounts it as before, and every member it calls answers
 
 `refreshShelf` stays, for the plugin that means one shelf.
 
-Deck Shelves draws the badges on the cards on show, up to two a card, and asks again for the games a
-provider says changed. It draws a row in the condition editor for each of a filter alias's
+On contract 5.1, Deck Shelves draws the badges on the cards on show, up to two a card, and asks
+again for the games a provider says changed. It draws a row in the condition editor for each of a filter alias's
 `options`. Its built-in Recommended source (`recommended`) joins the recommendation providers'
 games, the highest score first, without the ones the user put off with "Not now" for a day, a week,
 a month or for good; the focused card's status line, the game menu and the hero say why, each where
-the user turned it on, with the provenance and confidence in "Why is it here". Widgets are kept and
+the user turned it on, with the provenance and confidence in "Why is it here"; on 5.0 those providers
+are only listed. Widgets are kept and
 listed, and drawn nowhere yet. `getCapabilities()` says which parts a given build acts on, so a
 plugin can read it instead of guessing from the version:
 
@@ -498,7 +501,8 @@ const report = await checkIntegration(integration);
 // report.problems: [{ code: "duplicate-id", message: "registerShelfSource my-plugin/picks" }]
 ```
 
-It refuses a range outside the grammar or one that does not take the contract, mounts the
+It refuses a range outside the grammar or one that does not take the contract, and an integration
+without `apiRange` by the range `register` fills in for it. Then it mounts the
 integration on a stand-in API, unmounts it, mounts it again, and reports a mount or unmount that
 throws or does not settle, ids that are empty, repeated or outside the plugin's own, calls after
 the end, and a second mount that registers other ids. `createStandInApi` gives the stand-in alone.

@@ -8,13 +8,12 @@ import type {
   DeckShelvesGlobal,
   DeckShelvesIntegration,
 } from "./contract";
-import { CONTRACT_VERSION } from "./version";
+import { OWN_RANGE } from "./own-range";
 
 // A registered symbol, so every copy of the client that plugins bundle shares one queue.
 const PENDING_KEY = Symbol.for("deck-shelves/pending");
 const READY_EVENT = "deck-shelves:ready";
 const TEARDOWN_EVENT = "deck-shelves:teardown";
-const OWN_RANGE = `>=${CONTRACT_VERSION} <${Number.parseInt(CONTRACT_VERSION, 10) + 1}.0.0`;
 
 const ranged = new WeakMap<DeckShelvesIntegration, DeckShelvesIntegration>();
 
@@ -124,13 +123,14 @@ function cancelQueued(
 }
 
 /** Registers an integration now or once Deck Shelves loads; returns its cancel. Without an
- *  `apiRange`, Deck Shelves gets an object derived from it with this package's range. Queued-path
- *  errors go to `onError`; direct-path ones are thrown.
+ *  `apiRange`, Deck Shelves gets an object derived from it with this package's range, which leaves
+ *  the earlier contracts out. Queued-path errors go to `onError`; direct-path ones are thrown.
  *
  *  @example
  *  ```ts
  *  const off = register({
  *    name: "my-plugin",
+ *    apiRange: ">=5.0.0 <6.0.0",
  *    onMount(api) {
  *      api.registerShelfSource({ id: "my-plugin/picks", label: "Picks", resolve: () => [220] });
  *    },
