@@ -9,13 +9,7 @@
  *
  *  @since 5.1.0 */
 export type ShelfExplanationStageKind =
-  | "source"
-  | "hidden"
-  | "condition"
-  | "dedupe"
-  | "limit"
-  | "join"
-  | "pinned";
+  "source" | "hidden" | "condition" | "dedupe" | "limit" | "join" | "pinned";
 
 /** One condition a stage read, on a field or a filter type, with its answer for the game.
  *
