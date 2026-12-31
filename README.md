@@ -144,7 +144,7 @@ Deck Shelves shows the names a descriptor gives, such as `displayName` and `labe
 | `integration_<id>` | A shelf source, smart shelf mode, order provider, data provider, field, import type, export or import handler, and any other provider the settings list |
 | `integration_<filterType>`, `integration_<sortKey>` | A filter type or a sort key an alias reads |
 | `integration_<source id>.<parameter>` | A source's parameter, since 5.1 |
-| `integration_<source id>.<parameter>.<value>` | A value of an `enum` or a `set` parameter |
+| `integration_<source id>.<parameter>.<value>` | A value of an `enum` or a `set` parameter, since 5.1 |
 | `integration_<filterType>.<option>`, `integration_<filterType>.<option>.<value>` | The same, for a filter alias's `options`, since 5.1 |
 
 A text in the language Deck Shelves is shown in comes first, under its tag and then under the language alone, then an English one, then the name in the descriptor. An integration without a text goes by its `displayName`, new in 5.2, or by its `name`.

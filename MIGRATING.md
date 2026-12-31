@@ -394,14 +394,14 @@ accepts 5.1, Deck Shelves mounts it as before, and every member it calls answers
 `refreshShelf` stays, for the plugin that means one shelf.
 
 On contract 5.1, Deck Shelves draws the badges on the cards on show, up to two a card, and asks
-again for the games a provider says changed. It draws a row in the condition editor for each of a filter alias's
-`options`. Its built-in Recommended source (`recommended`) joins the recommendation providers'
-games, the highest score first, without the ones the user put off with "Not now" for a day, a week,
-a month or for good; the focused card's status line, the game menu and the hero say why, each where
-the user turned it on, with the provenance and confidence in "Why is it here"; on 5.0 those providers
-are only listed. Widgets are kept and
-listed, and drawn nowhere yet. `getCapabilities()` says which parts a given build acts on, so a
-plugin can read it instead of guessing from the version:
+again for the games a provider says changed. It draws a row in the condition editor for each of a
+filter alias's `options`. Its built-in Recommended source (`recommended`) joins the recommendation
+providers' games, the highest score first, without the ones the user put off with "Not now" for a
+day, a week, a month or for good; the focused card's status line, the game menu and the hero say
+why, each where the user turned it on, with the provenance and confidence in "Why is it here". On
+5.0 the recommendation providers are only listed, and there is no badge provider to register.
+Widgets are kept and listed, and drawn nowhere yet. `getCapabilities()` says which parts a given
+build acts on, so a plugin can read it instead of guessing from the version:
 
 ```ts
 function drawsBadges(api: DeckShelvesPublicAPI) {
