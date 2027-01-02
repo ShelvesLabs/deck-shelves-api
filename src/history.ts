@@ -171,7 +171,9 @@ type Answer<K extends HistoryMetricKind> =
   | { status: "known" | "partial"; value: HistoryValue<K> }
   | { status: "unknown" | "unavailable" | "error"; value?: undefined };
 
-/** A provider's answer for one metric: `partial` when only part of the period is covered. */
+/** A provider's answer for one metric: `partial` when only part of the period is covered, `unknown`
+ *  when none of it was observed. A day observed in which nothing was played is `known`, with 0 as
+ *  its value. */
 export type HistoryResult<K extends HistoryMetricKind = HistoryMetricKind> = Answer<K> & {
   /** The metric's id. */
   id: string;
